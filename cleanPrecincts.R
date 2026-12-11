@@ -31,7 +31,6 @@ for (f in shape_files) {
   d <- st_drop_geometry(x)
   d[] <- lapply(d, as.character)
   names(d) <- tolower(names(d))
-  d$state <- substr(basename(f), 1, 2)
   d$year <- as.integer(substr(basename(f), 4, 7))
   out[[f]] <- st_sf(d, geometry = g)
 }
