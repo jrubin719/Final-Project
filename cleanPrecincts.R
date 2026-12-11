@@ -22,99 +22,96 @@ out <- list()
 for (f in shape_files) {
   x <- st_read(f)
   x <- st_zm(x, drop = TRUE, what = "ZM")
-  st_geometry(x) <- st_set_precision(st_geometry(x), 1e7)
   x <- st_make_valid(x)
-  x <- x[st_geometry_type(x) %in% c("POLYGON","MULTIPOLYGON"), ]
-  x <- st_cast(x, "MULTIPOLYGON")
   x <- st_transform(x, 5070)
   g <- st_geometry(x)
   d <- st_drop_geometry(x)
-  d[] <- lapply(d, as.character)
-  names(d) <- tolower(names(d))
-  d$year <- as.integer(substr(basename(f), 4, 7))
+  d$YEAR <- as.integer(substr(basename(f), 4, 7))
   out[[f]] <- st_sf(d, geometry = g)
 }
 
 precincts <- bind_rows(out)
 
-vote_cols <- grep("^g\\d{2}", names(precincts), value = TRUE, ignore.case = TRUE)
+vote_cols <- grep("^G\\d{2}", names(precincts), value = TRUE, ignore.case = TRUE)
 
 precincts2 <- precincts |>
   mutate(
     across(all_of(vote_cols), as.numeric),
-    statesenate2015 = rowSums(across(starts_with("g15sov")), na.rm = TRUE),
-    delegates2015 = rowSums(across(starts_with("g15hod")), na.rm = TRUE),
+    va_sen_15 = rowSums(across(starts_with("G15SOV")), na.rm = TRUE),
+    del_15 = rowSums(across(starts_with("G15HOD")), na.rm = TRUE),
     
-    president2016 = rowSums(across(starts_with("g16pre")), na.rm = TRUE),
+    pres_16 = rowSums(across(starts_with("G16PRE")), na.rm = TRUE),
     
-    governor2017 = rowSums(across(starts_with("g17gov")), na.rm = TRUE),
-    ltgovernor2017 = rowSums(across(starts_with("g17ltg")), na.rm = TRUE),
-    attorneygeneral2017 = rowSums(across(starts_with("g17atg")), na.rm = TRUE),
-    delegates2017 = rowSums(across(starts_with("g17hod")), na.rm = TRUE),
+    gov_17 = rowSums(across(starts_with("G17GOV")), na.rm = TRUE),
+    ltg_17 = rowSums(across(starts_with("G17LTG")), na.rm = TRUE),
+    atg_17 = rowSums(across(starts_with("G17ATG")), na.rm = TRUE),
+    del_17 = rowSums(across(starts_with("G17HOD")), na.rm = TRUE),
     
-    senate2018 = rowSums(across(starts_with("g18uss")), na.rm = TRUE),
+    us_sen_18 = rowSums(across(starts_with("G18USS")), na.rm = TRUE),
     
-    statesenate2019 = rowSums(across(starts_with("g19sov")), na.rm = TRUE),
-    delegates2019 = rowSums(across(starts_with("g19hod")), na.rm = TRUE),
+    va_sen_19 = rowSums(across(starts_with("G19SOV")), na.rm = TRUE),
+    del_19 = rowSums(across(starts_with("G19HOD")), na.rm = TRUE),
     
-    president2020 = rowSums(across(starts_with("g20pre")), na.rm = TRUE),
-    senate2020 = rowSums(across(starts_with("g20uss")), na.rm = TRUE),
+    pres_20 = rowSums(across(starts_with("G20PRE")), na.rm = TRUE),
+    us_sen_20 = rowSums(across(starts_with("G20USS")), na.rm = TRUE),
     
-    governor2021 = rowSums(across(starts_with("g21gov")), na.rm = TRUE),
-    ltgovernor2021 = rowSums(across(starts_with("g21ltg")), na.rm = TRUE),
-    attorneygeneral2021 = rowSums(across(starts_with("g21atg")), na.rm = TRUE)
+    gov_21 = rowSums(across(starts_with("G21GOV")), na.rm = TRUE),
+    ltg_21 = rowSums(across(starts_with("G21LTG")), na.rm = TRUE),
+    atg_21 = rowSums(across(starts_with("G21ATG")), na.rm = TRUE)
   ) |>
-  select(countyfp, locality, precinct, year, 
-         statesenate2015, delegates2015,
-         president2016,
-         governor2017, ltgovernor2017, attorneygeneral2017, delegates2017, 
-         senate2018, 
-         statesenate2019, delegates2019,
-         president2020, senate2020,
-         governor2021, ltgovernor2021, attorneygeneral2021
+  select(COUNTYFP, LOCALITY, PRECINCT, YEAR, 
+         va_sen_15, del_15,
+         pres_16,
+         gov_17, ltg_17, atg_17, del_17, 
+         us_sen_18, 
+         va_sen_19, del_19,
+         pres_20, us_sen_20,
+         gov_21, ltg_21, atg_21
   )
   
 precincts_clean <- precincts2 |>
-  group_by(countyfp, locality, precinct, year) |>
+  group_by(COUNTYFP, LOCALITY, PRECINCT, YEAR) |>
   summarize(
     across(
-      c(statesenate2015, delegates2015, president2016, governor2017,
-        ltgovernor2017, attorneygeneral2017, delegates2017, 
-        senate2018, statesenate2019,
-        delegates2019, president2020, senate2020, governor2021,
-        ltgovernor2021, attorneygeneral2021),
+      c(va_sen_15, del_15,
+        pres_16,
+        gov_17, ltg_17, atg_17, del_17, 
+        us_sen_18, 
+        va_sen_19, del_19,
+        pres_20, us_sen_20,
+        gov_21, ltg_21, atg_21),
       ~ sum(.x, na.rm = TRUE)
     )
   ) |>
   ungroup() |>
   mutate(
-    president = rowSums(across(c(president2016, president2020)), na.rm = TRUE),
-    president = ifelse(year %in% c(2016, 2020), president, NA_integer_),
-    senate = rowSums(across(c(senate2018, senate2020)), na.rm = TRUE),
-    senate = ifelse(year %in% c(2018, 2020), senate, NA_integer_),
-    governor = rowSums(across(c(governor2017, governor2021)), na.rm = TRUE),
-    governor = ifelse(year %in% c(2017, 2021), governor, NA_integer_),
-    ltgovernor = rowSums(across(c(ltgovernor2017, ltgovernor2021)), na.rm = TRUE),
-    ltgovernor = ifelse(year %in% c(2017, 2021), ltgovernor, NA_integer_),
-    attorneygeneral = rowSums(across(c(attorneygeneral2017, attorneygeneral2021)), na.rm = TRUE),
-    attorneygeneral = ifelse(year %in% c(2017, 2021), attorneygeneral, NA_integer_),
-    statesenate = rowSums(across(c(statesenate2015, statesenate2019)), na.rm = TRUE),
-    statesenate = ifelse(year %in% c(2015, 2019), statesenate, NA_integer_),
-    delegate = rowSums(across(c(delegates2015, delegates2017, delegates2019)), na.rm = TRUE),
-    delegate = ifelse(year %in% c(2015, 2017, 2019), delegate, NA_integer_),
+    president = rowSums(across(starts_with("pres")), na.rm = TRUE),
+    president = ifelse(YEAR %in% c(2016, 2020), president, NA_integer_),
+    senate = rowSums(across(starts_with("us_sen")), na.rm = TRUE),
+    senate = ifelse(YEAR %in% c(2018, 2020), senate, NA_integer_),
+    governor = rowSums(across(starts_with("gov")), na.rm = TRUE),
+    governor = ifelse(YEAR %in% c(2017, 2021), governor, NA_integer_),
+    ltgovernor = rowSums(across(starts_with("ltg")), na.rm = TRUE),
+    ltgovernor = ifelse(YEAR %in% c(2017, 2021), ltgovernor, NA_integer_),
+    attorneygeneral = rowSums(across(starts_with("atg")), na.rm = TRUE),
+    attorneygeneral = ifelse(YEAR %in% c(2017, 2021), attorneygeneral, NA_integer_),
+    statesenate = rowSums(across(starts_with("va_sen")), na.rm = TRUE),
+    statesenate = ifelse(YEAR %in% c(2015, 2019), statesenate, NA_integer_),
+    delegate = rowSums(across(starts_with("del")), na.rm = TRUE),
+    delegate = ifelse(YEAR %in% c(2015, 2017, 2019), delegate, NA_integer_),
     
-    presidentyear = ifelse(year %in% c(2016, 2020), 1, 0),
-    senateyear = ifelse(year %in% c(2018, 2020), 1, 0),
-    governoryear = ifelse(year %in% c(2017, 2021), 1, 0),
-    statesenateyear = ifelse(year %in% c(2015, 2019), 1, 0)
+    presidentyear = ifelse(YEAR %in% c(2016, 2020), 1, 0),
+    senateyear = ifelse(YEAR %in% c(2018, 2020), 1, 0),
+    governoryear = ifelse(YEAR %in% c(2017, 2021), 1, 0),
+    statesenateyear = ifelse(YEAR %in% c(2015, 2019), 1, 0)
   ) |>
-  group_by(countyfp, locality, precinct) |>
+  group_by(COUNTYFP, LOCALITY, PRECINCT) |>
   mutate(
-    precinctid = cur_group_id(),
-    precinct_area_m2 = as.numeric(st_area(geometry))
+    PRECINCT_ID = cur_group_id(),
+    PRECINCT_AREA_M2 = as.numeric(st_area(geometry))
   ) |>
   ungroup() |>
-  select(precinctid, countyfp, locality, precinct, precinct_area_m2, year, president, senate, 
+  select(PRECINCT_ID, COUNTYFP, LOCALITY, PRECINCT, PRECINCT_AREA_M2, YEAR, president, senate, 
          governor, ltgovernor, attorneygeneral, statesenate, delegate,
          presidentyear, senateyear, governoryear, statesenateyear)
 
