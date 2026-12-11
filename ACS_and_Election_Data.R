@@ -6,7 +6,7 @@ library(tidycensus)
 library(tigris)
 library(readxl)
 
-years <- 2014:2021
+years <- 2014:2024
 
 pull_va_tidycensus_data <- function(var_year, variable_code){
   
@@ -35,7 +35,7 @@ mhidata <- map(years, pull_va_tidycensus_data,
 )
 
 mhidata <- bind_rows(mhidata) |>
-  rename(median_household_inc = estimate) |>
+  rename(med_hh_inc = estimate) |>
   select(-variable)
 
 # Median Age
@@ -44,15 +44,16 @@ agedata <- map(years, pull_va_tidycensus_data,
 )
 
 agedata <- bind_rows(agedata) |>
-  rename(median_age = estimate) |>
+  rename(med_age = estimate) |>
   select(-variable)
 
 # Race Data
 racedata <- map(years, pull_va_tidycensus_data, 
-                variable_code = c(population = "B02001_001",
-                                  white_non_hispanic = "B03002_003",
-                                  black_non_hispanic = "B03002_004",
-                                  asian_non_hispanic = "B03002_006",
+                variable_code = c(hh = "B11001_001",
+                                  pop = "B02001_001",
+                                  white = "B03002_003",
+                                  black = "B03002_004",
+                                  asian = "B03002_006",
                                   hispanic = "B03002_012"
                 )
 )
@@ -61,11 +62,36 @@ racedata <- bind_rows(racedata) |>
   pivot_wider(names_from = "variable",
               values_from = "estimate")
 
+# Education Data
+edudata <- map(years, pull_va_tidycensus_data, 
+                variable_code = c(bachelor = "B15003_022",
+                                  master = "B15003_023",
+                                  prof_deg = "B15003_024",
+                                  phd = "B15003_025"
+                )
+)
+
+edudata <- bind_rows(edudata) |>
+  pivot_wider(names_from = "variable",
+              values_from = "estimate") 
+
+# Automobile Data
+cardata <- map(years, pull_va_tidycensus_data, 
+               variable_code = c(hh_no_car = "B08201_002"
+               )
+)
+
+cardata <- bind_rows(cardata) |>
+  pivot_wider(names_from = "variable",
+              values_from = "estimate") 
+
 tracts <- mhidata |> select(GEOID, year)
 
 mhidata <- st_drop_geometry(mhidata)
 agedata <- st_drop_geometry(agedata)
 racedata <- st_drop_geometry(racedata)
+edudata <- st_drop_geometry(edudata)
+cardata <- st_drop_geometry(cardata)
 
 acsdata <- left_join(x = mhidata, 
                    y = agedata,
@@ -74,6 +100,14 @@ acsdata <- left_join(x = mhidata,
 acsdata <- left_join(x = acsdata, 
                    y = racedata,
                    by = c("GEOID","NAME","year"))
+
+acsdata <- left_join(x = acsdata, 
+                     y = edudata,
+                     by = c("GEOID","NAME","year"))
+
+acsdata <- left_join(x = acsdata, 
+                     y = cardata,
+                     by = c("GEOID","NAME","year"))
 
 acsdata <- left_join(x = tracts,
                      y = acsdata,
