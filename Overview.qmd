@@ -1,0 +1,50 @@
+---
+title: "Overview"
+author: "Josh Rubin and Justin Hamilton"
+format:
+  html:
+   embed-resources: true
+execute: 
+  warning: false
+editor: source
+editor_options: 
+  chunk_output_type: console
+---
+
+## The Policy Problem
+
+Every election cycle, county election administrators and precinct captains must decide how many poll workers, check-in stations, voting machines or ballot-marking devices, paper ballots, and parking or queuing spaces each precinct will need on election day. Those decisions are sometimes made with limited early voting turnout or, even, *before* a single vote is cast. 
+
+As recent as 2013, [election administrators allocated poll workers](https://www.eac.gov/sites/default/files/event_document/files/Charles-Stewart-III-Survey-of-Local-Election-Officials.pdf) based on:
+
+- Assuming turnout will look like the last comparable election (same office type, same year in the cycle).
+- The share of registered voters in each precinct.
+- Which precincts had problems such as long lines at the last election.
+- A state- or local-mandated formula.
+- No formula at all.
+
+While these methods (except for the last) can capture turnout reasonably well, they are blunt instruments. They treat precincts as interchangeable and fail to account for "wave" elections when turnout surges or when local conditions or the electorate's composition change.
+
+## Why Forecast Accuracy Matters
+
+Turnout forecasts translate directly into resources on the ground. The goal is an election day that runs on time, with minimal waiting, and with enough capacity that **every eligible voter can cast their vote**.
+
+| If the forecast is... | Consequence for voters and administrators |
+|----------------------|-------------------------------------------|
+| Too low | Long lines, understaffed precincts, ballot or equipment shortages, voters who give up or cannot wait |
+| Too high | Wasted staffing and equipment budget, resources that could have gone to busier precincts |
+| Unevenly wrong across precincts | Inequitable access, with some communities facing long waits while others are overserved |
+
+Because errors are not spread evenly, the costs of a poor forecast tend to fall hardest on the precincts that are hardest to predict, often those with large minority populations.
+
+![A line is formed before dawn as the first day of early voting gets underway on Monday, Oct. 12, 2020, at the Mountain Park Activity Building in Stone Mountain. Source: Atlanta Journal-Constitution. Photo by John Amis.](https://images.ajc.com/resizer/v2/FAKW32Q6GC4SKGT7XLL7KKALZQ.JPG?auth=90a563c3a1f04efc7468af977fd7ba73b8c5e8fdc66fed675d756c6b966adee4&width=2048&height=1365&smart=true){fig-alt="Voters lined up inside in the dark on the morning of the first day of early voting at polling location." width=100%}
+
+## Our Research Question
+
+**Can we use machine learning to predict precinct-level election turnout more accurately than these crude methods?**
+
+We set out to build a precinct-level turnout prediction model using the techniques we learned in this class. For this project, we use Virginia voting results at the precinct level. We use Virginia, only, for a couple reasons. First, Virginia votes every year making data plentiful. Second, merging precincts with census tracts to calculate demographic characteristics for every US State is a computationally, intensive process.
+
+## Navigating This Project
+
+*(Add links to our Data Collection and Cleaning, Exploratory Data Analysis, Modeling and Results, and Limitations and Conclusions pages here.)*
