@@ -1,0 +1,91 @@
+---
+title: "Predictive Models"
+author: Justin Hamilton and Josh Rubin
+format:
+  html:
+   embed-resources: true
+execute: 
+  warning: false
+editor: source
+editor_options: 
+  chunk_output_type: console
+---
+
+```{r}
+#| include: false
+
+library(tidyverse)
+library(tidymodels)
+library(glmnet)
+```
+
+## Splitting data and setting up folds
+
+```{r}
+#| code-fold: true
+#| code_summary: "Splitting Data and Resampling"
+
+# remove unneeded columns and factor election types so it doesn't error when running models
+model_data <- model_data |> 
+  select(-c(idyear,nameyear,early,mail_excuse,prev_election_type)) |>
+  mutate(
+    election_type = factor(election_type, levels = c("President","Governor","Senate Midterm","Legislative Only"))
+  )
+
+# split the data
+train <- model_data |> filter(YEAR < 2021)
+test <- model_data |> filter(YEAR == 2021)
+
+# manually create re-sampling folds
+splits <- map(2018:2020, function(y) {
+  make_splits(list(
+    analysis = which(train$YEAR <  y),
+    assessment = which(train$YEAR == y)),
+    data = train)
+})
+folds <- manual_rset(splits, ids = paste0("Score_", 2018:2020))
+
+# set the recipe up
+model_rec <- recipe(formula = turnout ~ ., data = train) |>
+  update_role(PRECINCT_I,PRECINCT, LOCALIT, YEAR, new_role = "ids") |>
+  step_impute_median(prev_med_hh_inc) |>
+  step_dummy(all_nominal_predictors()) |>
+  step_interact(terms = ~ prev_turnout:starts_with("election_type_")) |>
+  step_zv(all_predictors()) |>
+  step_normalize(all_numeric_predictors())
+
+```
+
+## Elastic Net Model
+
+```{r}
+#| code-fold: true
+#| code_summary: "Elastic Net Regression Specifications"
+
+enet_mod <- linear_reg(penalty = tune(), mixture = tune()) |>
+  set_mode(mode = "regression") |>
+  set_engine(engine = "glmnet")
+
+enet_grid <- grid_regular(
+  penalty(range = c(-3, 3)),
+  mixture(range = c(0, 1)),
+  levels = 10
+)
+
+enet_wf <- workflow() |>
+  add_recipe(recipe = model_rec) |>
+  add_model(spec = enet_mod)
+
+enet_res <- enet_wf |>
+  tune_grid(
+    resamples = folds,
+    grid = enet_grid,
+    metrics = metric_set(rmse,mae)
+  )
+
+# check metrics
+
+enet_res |> collect_metrics()
+enet_res |> autoplot()
+
+```
