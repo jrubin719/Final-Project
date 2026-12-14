@@ -1,0 +1,344 @@
+---
+title: "Data Collection, Cleaning, and Transformation"
+author: "Josh Rubin and Justin Hamilton"
+format:
+  html:
+   embed-resources: true
+execute: 
+  eval: false
+editor: source
+editor_options: 
+  chunk_output_type: console
+---
+
+## Data Description
+
+Our data come from the **Voting and Election Science Team (VEST)**, based primarily at the University of Florida's Election Lab. [VEST](https://election.lab.ufl.edu/precinct-data/) produces "the only source of nationwide precinct boundary data enhanced with precinct election results for recent United States elections." The primary purpose of VEST data is redistricting where is has been used to determine the potential electoral results of different maps by redistricting commissions and judges. News organizations and election progrnosticators have also used them for election reporting and visualization. Datasets are available by year and state through the [Harvard Dataverse](https://dataverse.harvard.edu/dataverse/electionscience). VEST data is free for public-use through 2021, data for 2022 through 2024 is available for paid subscribers.
+
+For this project, we use Virginia voting results at the precinct level. As explained previously, this decision was made because elections occur in Virginia every year. In addition to presidential and midterm elections occuring in even years, gubernatorial elections are held alongside elections for Lieutenent Governor, Attorney General, and all 100 House of Delegates seats in the first odd year after the presidential election. In the second odd year after the presidential election, elections are held for all 100 House of Delegates seats and 40 State Senate seats. Consequently, we have access to VEST data for Virginia for every year from 2015 through 2021 including elections for:
+
+- US President (2016 and 2020), 
+- US Senate (2018 and 2020), 
+- Governor, Lieutenant Governor, and Attorney General (2017 and 2021),
+- House of Delegates (2015, 2017, and 2019),
+- and State Senate (2015 and 2019).
+
+## Precinct Data Cleaning
+
+The VEST files arrive as separate shapefiles for each year. Cleaning puts them on a common footing: valid geometries, one coordinate system, a year identifier, and numeric vote columns, all stacked into a single dataset.
+
+### Step 1: Set up and unzip the raw files
+
+```{r}
+#install.packages(c("sf","tidyverse","tidycensus","tigris","readxl"))
+
+library(sf)
+library(tidyverse)
+library(tidycensus)
+library(tigris)
+library(readxl)
+
+zip_dir <- "Data/precincts"
+
+zip_files <- list.files(path = zip_dir, full.names = TRUE)
+
+extract_root <- "Data/cleaned"
+
+for (f in zip_files) {
+  unzip(f, exdir = extract_root)
+}
+```
+
+### Step 2: Read each shapefile, standardize its geometry, and stack into one dataset
+
+We drop all Z (elevation) and M (measure) coordinates so all files share the same 2D geometry type. Further, we reproject to EPSG:5070, so that areas calculated later are meaningful and consistent across years.
+
+```{r}
+shape_files <- list.files(path = extract_root, pattern = "\\.shp$", full.names = TRUE, recursive = TRUE)
+
+out <- list()
+for (f in shape_files) {
+  x <- st_read(f)
+  x <- st_zm(x, drop = TRUE, what = "ZM")
+  x <- st_make_valid(x)
+  x <- st_transform(x, 5070)
+  g <- st_geometry(x)
+  d <- st_drop_geometry(x)
+  d$YEAR <- as.integer(substr(basename(f), 4, 7))
+  out[[f]] <- st_sf(d, geometry = g)
+}
+
+precincts <- bind_rows(out)
+```
+
+### Step 3: Combine candidate columns into election totals
+
+Each race has one column per candidate. For example, `G16PRE...` represents votes for each general election candidate for US President in 2016. Summing these columns row wise gives the total votes cast in that race in the precinct. 
+
+```{r}
+vote_cols <- grep("^G\\d{2}", names(precincts), value = TRUE, ignore.case = TRUE)
+
+precincts2 <- precincts |>
+  mutate(
+    across(all_of(vote_cols), as.numeric),
+    va_sen_15 = rowSums(across(starts_with("G15SOV")), na.rm = TRUE),
+    del_15 = rowSums(across(starts_with("G15HOD")), na.rm = TRUE),
+    
+    pres_16 = rowSums(across(starts_with("G16PRE")), na.rm = TRUE),
+    
+    gov_17 = rowSums(across(starts_with("G17GOV")), na.rm = TRUE),
+    ltg_17 = rowSums(across(starts_with("G17LTG")), na.rm = TRUE),
+    atg_17 = rowSums(across(starts_with("G17ATG")), na.rm = TRUE),
+    del_17 = rowSums(across(starts_with("G17HOD")), na.rm = TRUE),
+    
+    us_sen_18 = rowSums(across(starts_with("G18USS")), na.rm = TRUE),
+    
+    va_sen_19 = rowSums(across(starts_with("G19SOV")), na.rm = TRUE),
+    del_19 = rowSums(across(starts_with("G19HOD")), na.rm = TRUE),
+    
+    pres_20 = rowSums(across(starts_with("G20PRE")), na.rm = TRUE),
+    us_sen_20 = rowSums(across(starts_with("G20USS")), na.rm = TRUE),
+    
+    gov_21 = rowSums(across(starts_with("G21GOV")), na.rm = TRUE),
+    ltg_21 = rowSums(across(starts_with("G21LTG")), na.rm = TRUE),
+    atg_21 = rowSums(across(starts_with("G21ATG")), na.rm = TRUE)
+  ) |>
+  select(COUNTYFP, LOCALITY, PRECINCT, YEAR, 
+         va_sen_15, del_15,
+         pres_16,
+         gov_17, ltg_17, atg_17, del_17, 
+         us_sen_18, 
+         va_sen_19, del_19,
+         pres_20, us_sen_20,
+         gov_21, ltg_21, atg_21
+  )
+```
+
+### Step 4: Collapse data into one row per precinct per year 
+
+The year-specific race columns are collapsed into a single office columns. Vote totals are set to `NA` in years when that office was not on the ballot, so a zero is never mistaken for a real vote count. Binary indicators for the type of election in a given year are added, precincts are assigned an ID, and precinct land areas are calculated. Finally, the cleaned election results are saved.
+
+```{r}
+precincts_clean <- precincts2 |>
+  group_by(COUNTYFP, LOCALITY, PRECINCT, YEAR) |>
+  summarize(
+    across(
+      c(va_sen_15, del_15,
+        pres_16,
+        gov_17, ltg_17, atg_17, del_17, 
+        us_sen_18, 
+        va_sen_19, del_19,
+        pres_20, us_sen_20,
+        gov_21, ltg_21, atg_21),
+      ~ sum(.x, na.rm = TRUE)
+    )
+  ) |>
+  ungroup() |>
+  mutate(
+    president = rowSums(across(starts_with("pres")), na.rm = TRUE),
+    president = ifelse(YEAR %in% c(2016, 2020), president, NA_integer_),
+    senate = rowSums(across(starts_with("us_sen")), na.rm = TRUE),
+    senate = ifelse(YEAR %in% c(2018, 2020), senate, NA_integer_),
+    governor = rowSums(across(starts_with("gov")), na.rm = TRUE),
+    governor = ifelse(YEAR %in% c(2017, 2021), governor, NA_integer_),
+    ltgovernor = rowSums(across(starts_with("ltg")), na.rm = TRUE),
+    ltgovernor = ifelse(YEAR %in% c(2017, 2021), ltgovernor, NA_integer_),
+    attorneygeneral = rowSums(across(starts_with("atg")), na.rm = TRUE),
+    attorneygeneral = ifelse(YEAR %in% c(2017, 2021), attorneygeneral, NA_integer_),
+    statesenate = rowSums(across(starts_with("va_sen")), na.rm = TRUE),
+    statesenate = ifelse(YEAR %in% c(2015, 2019), statesenate, NA_integer_),
+    delegate = rowSums(across(starts_with("del")), na.rm = TRUE),
+    delegate = ifelse(YEAR %in% c(2015, 2017, 2019), delegate, NA_integer_),
+    
+    presidentyear = ifelse(YEAR %in% c(2016, 2020), 1, 0),
+    senateyear = ifelse(YEAR %in% c(2018, 2020), 1, 0),
+    governoryear = ifelse(YEAR %in% c(2017, 2021), 1, 0),
+    statesenateyear = ifelse(YEAR %in% c(2015, 2019), 1, 0)
+  ) |>
+  group_by(COUNTYFP, LOCALITY, PRECINCT) |>
+  mutate(
+    PRECINCT_ID = cur_group_id(),
+    PRECINCT_AREA_M2 = as.numeric(st_area(geometry))
+  ) |>
+  ungroup() |>
+  select(PRECINCT_ID, COUNTYFP, LOCALITY, PRECINCT, PRECINCT_AREA_M2, YEAR, president, senate, 
+         governor, ltgovernor, attorneygeneral, statesenate, delegate,
+         presidentyear, senateyear, governoryear, statesenateyear)
+
+precincts_clean <- st_cast(precincts_clean, "MULTIPOLYGON")
+
+st_write(precincts_clean, "Data/precinct_data.shp", append = FALSE)
+```
+
+## American Community Survey data
+
+We complement election turnout data with data from the **5-year American Community Survey** at the tract level.
+
+### Step 1: Write function to pull Virginia 5-year ACS tract-level data using tidycensus
+
+```{r}
+library(sf)
+library(tidyverse)
+library(tidycensus)
+library(tigris)
+library(readxl)
+
+years <- 2014:2024
+
+pull_va_tidycensus_data <- function(var_year, variable_code){
+  
+  #' Creates dataframe of 5-year ACS tract-level data for a single variable 
+  #'
+  #' @param var_year The year of data you want to pull.
+  #' @param variable_code The ACS variable code
+  #' @param variable_name The ACS variable name (in readable format)
+  #' @returns A dataframe
+  
+  tidycensus_data <- get_acs(
+    geography = "tract",
+    variables = c(variable_code),
+    state = "51",
+    year = var_year,
+    survey = "acs5",
+    geometry = TRUE
+  ) |>
+    mutate(year = var_year) |>
+    select(-moe)
+}
+```
+
+### Step 2: Pull Median Household Income, Median Age, Race/Ethnicity, Education, and Car Ownership
+
+```{r}
+# Median Household Income
+mhidata <- map(years, pull_va_tidycensus_data, 
+    variable_code = "B19049_001"
+)
+
+mhidata <- bind_rows(mhidata) |>
+  rename(med_hh_inc = estimate) |>
+  select(-variable)
+
+# Median Age
+agedata <- map(years, pull_va_tidycensus_data, 
+                variable_code = "B01002_001"
+)
+
+agedata <- bind_rows(agedata) |>
+  rename(med_age = estimate) |>
+  select(-variable)
+
+# Race Data
+racedata <- map(years, pull_va_tidycensus_data, 
+                variable_code = c(hh = "B11001_001",
+                                  pop = "B02001_001",
+                                  white = "B03002_003",
+                                  black = "B03002_004",
+                                  asian = "B03002_006",
+                                  hispanic = "B03002_012"
+                )
+)
+
+racedata <- bind_rows(racedata) |>
+  pivot_wider(names_from = "variable",
+              values_from = "estimate")
+
+# Education Data
+edudata <- map(years, pull_va_tidycensus_data, 
+                variable_code = c(bachelor = "B15003_022",
+                                  master = "B15003_023",
+                                  prof_deg = "B15003_024",
+                                  phd = "B15003_025"
+                )
+)
+
+edudata <- bind_rows(edudata) |>
+  pivot_wider(names_from = "variable",
+              values_from = "estimate") 
+
+# Automobile Data
+cardata <- map(years, pull_va_tidycensus_data, 
+               variable_code = c(hh_no_car = "B08201_002"
+               )
+)
+
+cardata <- bind_rows(cardata) |>
+  pivot_wider(names_from = "variable",
+              values_from = "estimate") 
+```
+
+### Step 3: Merge the ACS data by census tract GEOID and year
+
+```{r}
+tracts <- mhidata |> select(GEOID, year)
+
+mhidata <- st_drop_geometry(mhidata)
+agedata <- st_drop_geometry(agedata)
+racedata <- st_drop_geometry(racedata)
+edudata <- st_drop_geometry(edudata)
+cardata <- st_drop_geometry(cardata)
+
+acsdata <- left_join(x = mhidata, 
+                   y = agedata,
+                   by = c("GEOID","NAME","year"))
+
+acsdata <- left_join(x = acsdata, 
+                   y = racedata,
+                   by = c("GEOID","NAME","year"))
+
+acsdata <- left_join(x = acsdata, 
+                     y = edudata,
+                     by = c("GEOID","NAME","year"))
+
+acsdata <- left_join(x = acsdata, 
+                     y = cardata,
+                     by = c("GEOID","NAME","year"))
+
+acsdata <- left_join(x = tracts,
+                     y = acsdata,
+                     by = c("GEOID","year"))
+
+write_sf(acsdata, "Data/acs_tract_data.shp", append = FALSE)
+```
+
+## Election Policy data
+
+We also capture changes in election administration through the **American National Election Studies** surveys which ask state election administrators regarding different rules about elections in their state including the prescence of early voting and no-excuse mail voting.
+
+```{r}
+policysurvey <- read_excel("Data/Policy_Survey_Time_Series_2008_2024_Appended_Labels.xlsx")
+
+policysurvey <- policysurvey |>
+  mutate(
+    year = as.integer(Year),
+    state = tolower(`State Abbreviation`)
+  ) |>
+  filter(state %in% c("va") & year >= 2014) |>
+  rename(
+    mail_excuse_req = `Excuse Required for Mail Voting`,
+    all_mail = `All Vote-By-Mail Used`,
+    ipev = `Early Voting Terminology, In-Person Early Voting`,
+    ipav = `Early Voting Terminology, In-Person Absentee Voting`,
+    ipev_other = `Early Voting Terminology, Other In-Person Pre-Election Voting`,
+    ipev_none = `Early Voting Terminology, No In-Person Pre-Election Voting`,
+    ipev_na = `Early Voting Terminology, No Response`,
+    ipev_excuse_req = `Excuse Required for In-Person Pre-Election Voting`
+  ) |>
+  mutate(
+    mail_excuse_req = ifelse(mail_excuse_req == "No, an excuse is not required", 0, ifelse(mail_excuse_req == "Yes, an excuse is required", 1, NA_integer_)),
+    all_mail = ifelse(all_mail == "No", 0, ifelse(all_mail == "Yes", 1, NA_integer_)),
+    ipev = ifelse(ipev == "Selected", 1, ifelse(ipev == "Not Selected", 0, NA_integer_)),
+    ipav = ifelse(ipav == "Selected", 1, ifelse(ipav == "Not Selected", 0, NA_integer_)),
+    ipev_other = ifelse(ipev_other == "Selected", 1, ifelse(ipev_other == "Not Selected", 0, NA_integer_)),
+    ipev_none = ifelse(ipev_none == "Selected", 1, ifelse(ipev_none == "Not Selected", 0, NA_integer_)),
+    ipev_na = ifelse(ipev_na == "Answered", 1, NA_integer_),
+    early_voting = rowSums(pick(ipev, ipav, ipev_other), na.rm = TRUE),
+    early_voting = ifelse(early_voting > 0, 1, ifelse(ipev_none == 1, 0, NA_integer_)),
+    early_voting_excuse_req = ifelse(ipev_excuse_req == "No" | early_voting == 0, 0, ifelse(ipev_excuse_req == "Yes", 1, NA_integer_))
+  ) |>
+  select(state, year, mail_excuse_req, all_mail, 
+         early_voting, early_voting_excuse_req)
+
+write.csv(policysurvey, "Data/policy_survey_cleaned.csv")
+```
+
