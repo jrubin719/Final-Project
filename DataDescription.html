@@ -2231,9 +2231,9 @@ vertical-align: -.125em;
 </header>
 
 
-<section id="data-description" class="level2">
-<h2 class="anchored" data-anchor-id="data-description">Data Description</h2>
-<p>Our data come from the <strong>Voting and Election Science Team (VEST)</strong>, based primarily at the University of Florida’s Election Lab. <a href="https://election.lab.ufl.edu/precinct-data/">VEST</a> produces “the only source of nationwide precinct boundary data enhanced with precinct election results for recent United States elections.” The primary purpose of VEST data is redistricting where is has been used to determine the potential electoral results of different maps by redistricting commissions and judges. News organizations and election progrnosticators have also used them for election reporting and visualization. Datasets are available by year and state through the <a href="https://dataverse.harvard.edu/dataverse/electionscience">Harvard Dataverse</a>. VEST data is free for public-use through 2021, data for 2022 through 2024 is available for paid subscribers.</p>
+<section id="voting-and-election-science-team-vest-data" class="level2">
+<h2 class="anchored" data-anchor-id="voting-and-election-science-team-vest-data">Voting and Election Science Team (VEST) Data</h2>
+<p>Our outcome data comes from the <strong>Voting and Election Science Team (VEST)</strong>, based primarily at the University of Florida’s Election Lab. <a href="https://election.lab.ufl.edu/precinct-data/">VEST</a> produces “the only source of nationwide precinct boundary data enhanced with precinct election results for recent United States elections.” The primary purpose of VEST data is redistricting where is has been used to determine the potential electoral results of different maps by redistricting commissions and judges. News organizations and election progrnosticators have also used them for election reporting and visualization. Datasets are available by year and state through the <a href="https://dataverse.harvard.edu/dataverse/electionscience">Harvard Dataverse</a>. VEST data is free for public-use through 2021, data for 2022 through 2024 is available for paid subscribers.</p>
 <p>For this project, we use Virginia voting results at the precinct level. As explained previously, this decision was made because elections occur in Virginia every year. In addition to presidential and midterm elections occuring in even years, gubernatorial elections are held alongside elections for Lieutenent Governor, Attorney General, and all 100 House of Delegates seats in the first odd year after the presidential election. In the second odd year after the presidential election, elections are held for all 100 House of Delegates seats and 40 State Senate seats. Consequently, we have access to VEST data for Virginia for every year from 2015 through 2021 including elections for:</p>
 <ul>
 <li>US President (2016 and 2020),</li>
@@ -2242,9 +2242,6 @@ vertical-align: -.125em;
 <li>House of Delegates (2015, 2017, and 2019),</li>
 <li>and State Senate (2015 and 2019).</li>
 </ul>
-</section>
-<section id="precinct-data-cleaning" class="level2">
-<h2 class="anchored" data-anchor-id="precinct-data-cleaning">Precinct Data Cleaning</h2>
 <p>The VEST files arrive as separate shapefiles for each year. Cleaning puts them on a common footing: valid geometries, one coordinate system, a year identifier, and numeric vote columns, all stacked into a single dataset.</p>
 <section id="step-1-set-up-and-unzip-the-raw-files" class="level3">
 <h3 class="anchored" data-anchor-id="step-1-set-up-and-unzip-the-raw-files">Step 1: Set up and unzip the raw files</h3>
@@ -2388,7 +2385,7 @@ vertical-align: -.125em;
 </section>
 </section>
 <section id="american-community-survey-data" class="level2">
-<h2 class="anchored" data-anchor-id="american-community-survey-data">American Community Survey data</h2>
+<h2 class="anchored" data-anchor-id="american-community-survey-data">American Community Survey Data</h2>
 <p>We complement election turnout data with data from the <strong>5-year American Community Survey</strong> at the tract level.</p>
 <section id="step-1-write-function-to-pull-virginia-5-year-acs-tract-level-data-using-tidycensus" class="level3">
 <h3 class="anchored" data-anchor-id="step-1-write-function-to-pull-virginia-5-year-acs-tract-level-data-using-tidycensus">Step 1: Write function to pull Virginia 5-year ACS tract-level data using tidycensus</h3>
@@ -2519,7 +2516,7 @@ vertical-align: -.125em;
 </section>
 </section>
 <section id="election-policy-data" class="level2">
-<h2 class="anchored" data-anchor-id="election-policy-data">Election Policy data</h2>
+<h2 class="anchored" data-anchor-id="election-policy-data">Election Policy Data</h2>
 <p>We also capture changes in election administration through the <strong>American National Election Studies</strong> surveys which ask state election administrators regarding different rules about elections in their state including the prescence of early voting and no-excuse mail voting.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>policysurvey <span class="ot">&lt;-</span> <span class="fu">read_excel</span>(<span class="st">&quot;Data/Policy_Survey_Time_Series_2008_2024_Appended_Labels.xlsx&quot;</span>)</span>
@@ -2557,6 +2554,242 @@ vertical-align: -.125em;
 <span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a><span class="fu">write.csv</span>(policysurvey, <span class="st">&quot;Data/policy_survey_cleaned.csv&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+</section>
+<section id="merging-the-datasets" class="level2">
+<h2 class="anchored" data-anchor-id="merging-the-datasets">Merging the Datasets</h2>
+<section id="step-1-load-the-acs-tract-level-data-precinct-turnout-data-and-virginia-election-policy-survey-data" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-load-the-acs-tract-level-data-precinct-turnout-data-and-virginia-election-policy-survey-data">Step 1: Load the ACS tract-level data, precinct turnout data, and Virginia election policy survey data</h3>
+<p>For the election policy data, the only variables with any variance over the sample period is whether an excuse was required for mail and early in-person voting. We remove the remaining policy variables.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co">#install.packages(c(&quot;sf&quot;,&quot;tidyverse&quot;,&quot;tidycensus&quot;,&quot;tigris&quot;,&quot;readxl&quot;))</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(sf)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidycensus)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tigris)</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(readxl)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>acsdata <span class="ot">&lt;-</span> <span class="fu">read_sf</span>(<span class="st">&quot;Data/acs_tract_data.shp&quot;</span>)</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>acsdata <span class="ot">&lt;-</span> acsdata <span class="sc">|&gt;</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rename</span>(<span class="at">YEAR =</span> year)</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>precincts_cleaned <span class="ot">&lt;-</span> <span class="fu">read_sf</span>(<span class="st">&quot;Data/precinct_data.shp&quot;</span>)</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>policysurvey <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">&quot;Data/policy_survey_cleaned.csv&quot;</span>)</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>policysurvey <span class="ot">&lt;-</span> policysurvey <span class="sc">|&gt;</span></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">complete</span>(<span class="at">year =</span> <span class="fu">full_seq</span>(year, <span class="dv">1</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="sc">-</span><span class="fu">c</span>(<span class="st">`</span><span class="at">...1</span><span class="st">`</span>, state, all_mail, early_voting)) <span class="sc">|&gt;</span></span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>    <span class="at">mail_excuse_req =</span> <span class="fu">ifelse</span>(year <span class="sc">&gt;</span> <span class="dv">2019</span>, <span class="dv">0</span>, <span class="dv">1</span>),</span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>    <span class="at">early_voting_excuse_req =</span> <span class="fu">ifelse</span>(year <span class="sc">&gt;</span> <span class="dv">2018</span>, <span class="dv">0</span>, <span class="dv">1</span>)</span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rename</span>(<span class="at">YEAR =</span> year)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="step-2-merge-precinct-turnout-and-election-policy-data-by-year" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-merge-precinct-turnout-and-election-policy-data-by-year">Step 2: Merge precinct turnout and election policy data by year</h3>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>precincts_cleaned <span class="ot">&lt;-</span> <span class="fu">left_join</span>(<span class="at">x =</span> precincts_cleaned,</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>                               <span class="at">y =</span> policysurvey,</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>                               <span class="at">by =</span> <span class="st">&quot;YEAR&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="step-3-merge-acs-tract-level-data-and-precinct-turnout" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-merge-acs-tract-level-data-and-precinct-turnout">Step 3: Merge ACS tract-level data and precinct turnout</h3>
+<section id="step-3a" class="level4">
+<h4 class="anchored" data-anchor-id="step-3a">Step 3a</h4>
+<p>First, geometries are validated and we reproject to EPSG:5070. Census tract land area is also calculated.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>precincts_cleaned <span class="ot">&lt;-</span> <span class="fu">st_make_valid</span>(precincts_cleaned)</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>precincts_cleaned <span class="ot">&lt;-</span> <span class="fu">st_transform</span>(precincts_cleaned, <span class="dv">5070</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>acsdata <span class="ot">&lt;-</span> <span class="fu">st_make_valid</span>(acsdata)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>acsdata <span class="ot">&lt;-</span> <span class="fu">st_transform</span>(acsdata, <span class="dv">5070</span>)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>acsdata<span class="sc">$</span>TRACT_AREA_M2 <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">st_area</span>(acsdata))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="step-3b" class="level4">
+<h4 class="anchored" data-anchor-id="step-3b">Step 3b</h4>
+<p>In <code>sf</code>, each attribute has an attribute-geometry relationship (<code>agr</code>) that tells R how the value behaves if the geometry is cut into pieces. We set every column in the ACS tract-level and precinct turnout data to <code>&quot;aggregate&quot;</code> as a starting point, meaning the value is a total over the whole shape (like a population count). From there, we can re-specify other columns. <code>&quot;identity&quot;</code> marks columns that identify a geometry (IDs, names, year). These values describe the whole shape rather than a part of it. <code>&quot;constant&quot;</code> marks values that are the same everywhere within the shape, so a piece of the shape keeps the same value. Median income and age are treated this way, along with total tract and precinct land area, election-type indicators, and voting-policy variables.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">st_agr</span>(acsdata) <span class="ot">&lt;-</span> <span class="st">&quot;aggregate&quot;</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="fu">st_agr</span>(acsdata) <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">GEOID =</span> <span class="st">&quot;identity&quot;</span>,</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">year =</span> <span class="st">&quot;identity&quot;</span>,</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">NAME =</span> <span class="st">&quot;identity&quot;</span>,</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">med_hh_inc =</span> <span class="st">&quot;constant&quot;</span>,</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">med_age =</span> <span class="st">&quot;constant&quot;</span>,</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">TRACT_AREA_M2 =</span> <span class="st">&quot;constant&quot;</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a><span class="fu">st_agr</span>(precincts_cleaned) <span class="ot">&lt;-</span> <span class="st">&quot;aggregate&quot;</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a><span class="fu">st_agr</span>(precincts_cleaned) <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">PRECINCT_I =</span> <span class="st">&quot;identity&quot;</span>,</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">COUNTYF =</span> <span class="st">&quot;identity&quot;</span>,</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">LOCALIT =</span> <span class="st">&quot;identity&quot;</span>,</span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">PRECINCT =</span> <span class="st">&quot;identity&quot;</span>,</span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">YEAR =</span> <span class="st">&quot;identity&quot;</span>,</span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>  <span class="at">PRECINCT_A =</span> <span class="st">&quot;constant&quot;</span>,</span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">prsdnty =</span> <span class="st">&quot;constant&quot;</span>,</span>
+<span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">senatyr =</span> <span class="st">&quot;constant&quot;</span>,</span>
+<span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">gvrnryr =</span> <span class="st">&quot;constant&quot;</span>,</span>
+<span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a>  <span class="at">sttsnty =</span> <span class="st">&quot;constant&quot;</span>,</span>
+<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a>  <span class="at">mail_excuse_req =</span> <span class="st">&quot;constant&quot;</span>,</span>
+<span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a>  <span class="at">early_voting_excuse_req =</span> <span class="st">&quot;constant&quot;</span></span>
+<span id="cb12-25"><a href="#cb12-25" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="step-3c" class="level4">
+<h4 class="anchored" data-anchor-id="step-3c">Step 3c</h4>
+<p>To actually merge the datasets, we use <code>st_intersection()</code> which returns every area where a precinct and a tract overlap, producing one “sliver” per precinct-tract pair. Since we loop over each election year, each year’s precincts are matched with the ACS data for the same year.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Use st_intersection to get sliver of each tract within each precinct</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(<span class="fu">unique</span>(precincts_cleaned<span class="sc">$</span>YEAR), \(y) {</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_intersection</span>(</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">filter</span>(precincts_cleaned, YEAR <span class="sc">==</span> y),</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">filter</span>(acsdata, YEAR <span class="sc">==</span> y) <span class="sc">|&gt;</span> <span class="fu">select</span>(<span class="sc">-</span>YEAR)</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="step-3d" class="level4">
+<h4 class="anchored" data-anchor-id="step-3d">Step 3d</h4>
+<p>Next we calculate each sliver’s share of its tract using the area of each precinct-tract sliver in square meters. Using this share, we sum up the slivers at the precinct-level for each year. Once totaled, we calculate the share of the population with a bachelor’s degree or higher and the share of households with at least one car. Although not a true median, we estimate the precinct median household income and median age using weighted averages of tract medians.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> result <span class="sc">|&gt;</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">part_area =</span> <span class="fu">as.numeric</span>(<span class="fu">st_area</span>(geometry)),</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">part_share_of_tract =</span> part_area <span class="sc">/</span> TRACT_AREA_M2,</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">weight =</span> pop <span class="sc">*</span> part_share_of_tract,</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">hh_weight =</span> hh <span class="sc">*</span> part_share_of_tract</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>demographics <span class="ot">&lt;-</span> <span class="fu">st_drop_geometry</span>(result) <span class="sc">|&gt;</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(PRECINCT_I, YEAR) <span class="sc">|&gt;</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarize</span>(</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">pop_est =</span> <span class="fu">sum</span>(weight, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">hh_est =</span> <span class="fu">sum</span>(hh_weight, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>    <span class="at">pop_white_est =</span> <span class="fu">sum</span>(white <span class="sc">*</span> part_share_of_tract, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">pop_black_est =</span> <span class="fu">sum</span>(black <span class="sc">*</span> part_share_of_tract, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">pop_asian_est =</span> <span class="fu">sum</span>(asian <span class="sc">*</span> part_share_of_tract, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>    <span class="at">pop_hispanic_est =</span> <span class="fu">sum</span>(hispanic <span class="sc">*</span> part_share_of_tract, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>    <span class="at">bachelor_est =</span> <span class="fu">sum</span>(bachelor <span class="sc">*</span> part_share_of_tract, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a>    <span class="at">master_est =</span> <span class="fu">sum</span>(master <span class="sc">*</span> part_share_of_tract, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>    <span class="at">prof_deg_est =</span> <span class="fu">sum</span>(prof_deg <span class="sc">*</span> part_share_of_tract, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>    <span class="at">phd_est =</span> <span class="fu">sum</span>(phd <span class="sc">*</span> part_share_of_tract, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>    <span class="at">pct_bach_plus =</span> (bachelor_est <span class="sc">+</span> master_est <span class="sc">+</span> prof_deg_est <span class="sc">+</span> phd_est) <span class="sc">/</span> pop_est,</span>
+<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a>    <span class="at">no_car_est =</span> <span class="fu">sum</span>(hh_no_car <span class="sc">*</span> part_share_of_tract, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a>    <span class="at">pct_hh_car =</span> (hh_est <span class="sc">-</span> no_car_est) <span class="sc">/</span> hh_est,</span>
+<span id="cb14-28"><a href="#cb14-28" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb14-29"><a href="#cb14-29" aria-hidden="true" tabindex="-1"></a>    <span class="at">med_hh_inc_est =</span> <span class="fu">sum</span>(med_hh_inc <span class="sc">*</span> hh_weight, <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="sc">/</span> hh_est,</span>
+<span id="cb14-30"><a href="#cb14-30" aria-hidden="true" tabindex="-1"></a>    <span class="at">med_age_est =</span> <span class="fu">sum</span>(med_age <span class="sc">*</span> weight, <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="sc">/</span> pop_est</span>
+<span id="cb14-31"><a href="#cb14-31" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb14-32"><a href="#cb14-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="step-3e" class="level4">
+<h4 class="anchored" data-anchor-id="step-3e">Step 3e</h4>
+<p>Finally, the cleaned precinct-level demographics can be merged with the precinct-level turnout data by precinct ID and year.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>precincts_final <span class="ot">&lt;-</span> <span class="fu">left_join</span>(<span class="at">x =</span> precincts_cleaned,</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>                             <span class="at">y =</span> demographics,</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>                             <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;PRECINCT_I&quot;</span>,<span class="st">&quot;YEAR&quot;</span>))</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="fu">st_write</span>(precincts_final, <span class="st">&quot;Data/precinct_data_for_model.shp&quot;</span>, <span class="at">append =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+</section>
+</section>
+<section id="transform-into-model-data" class="level2">
+<h2 class="anchored" data-anchor-id="transform-into-model-data">Transform into Model Data</h2>
+<section id="step-1-create-the-outcome-and-predictor-variables" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-create-the-outcome-and-predictor-variables">Step 1: Create the outcome and predictor variables</h3>
+<p>To prepare the data for the model we: 1. Standardize precinct names by lower-casing them and removing every character except letters and numbers 2. Calculate the outcome as the highest vote total among the races that <em>were</em> on the ballot. 4. Convert the estimated population by race and ethnicity into shares of the precinct population. 5. Collapse the four election-year indicators into one categorical variable so we only count the “most important” type of election each year. 6. Calculate the share of households without a car and population density in people per square kilometer. 7. Create a key combining the precinct ID and year and a second key from the standardized name, locality, and year which is used as a backup when IDs don’t match. The same keys with one year added are created for lagging.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>all_data <span class="ot">&lt;-</span> <span class="fu">read_sf</span>(<span class="st">&quot;Data/precinct_data_for_model.shp&quot;</span>)</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>unlagged_model_data <span class="ot">&lt;-</span> all_data <span class="sc">|&gt;</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">|&gt;</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">PRECINCT =</span> <span class="fu">str_remove_all</span>(<span class="fu">str_to_lower</span>(PRECINCT), <span class="st">&quot;[^a-z0-9]&quot;</span>),</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">turnout =</span> <span class="fu">pmax</span>(presdnt,senate,governr,ltgvrnr,attrnyg,statsnt,delegat, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">prc_wht =</span> pp_wht_ <span class="sc">/</span> pop_est,</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">prc_blc =</span> pp_blc_ <span class="sc">/</span> pop_est,</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">prc_sn_s =</span> pp_sn_s <span class="sc">/</span> pop_est,</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">prc_hsp =</span> pp_hsp_ <span class="sc">/</span> pop_est,</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">election_type =</span> <span class="fu">case_when</span>(</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>      prsdnty <span class="sc">==</span> <span class="dv">1</span> <span class="sc">~</span> <span class="st">&quot;President&quot;</span>,</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>      gvrnryr <span class="sc">==</span> <span class="dv">1</span> <span class="sc">~</span> <span class="st">&quot;Governor&quot;</span>,</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>      senatyr <span class="sc">==</span> <span class="dv">1</span> <span class="sc">~</span> <span class="st">&quot;Senate Midterm&quot;</span>,</span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>      sttsnty <span class="sc">==</span> <span class="dv">1</span> <span class="sc">~</span> <span class="st">&quot;Legislative Only&quot;</span>,</span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>      <span class="cn">TRUE</span> <span class="sc">~</span> <span class="cn">NA</span></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a>    <span class="at">prc_hh_no_car =</span> n_cr_st <span class="sc">/</span> hh_est,</span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a>    <span class="at">density =</span> pop_est <span class="sc">/</span> (PRECINCT_A <span class="sc">/</span> <span class="dv">1000000</span>),</span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a>    <span class="at">idyear =</span> <span class="fu">paste</span>(PRECINCT_I,YEAR, <span class="at">sep =</span> <span class="st">&quot;_&quot;</span>),</span>
+<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a>    <span class="at">nameyear =</span> <span class="fu">paste</span>(PRECINCT,LOCALIT,YEAR, <span class="at">sep =</span> <span class="st">&quot;_&quot;</span>),</span>
+<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a>    <span class="at">idyear_plus_one =</span> <span class="fu">paste</span>(PRECINCT_I,YEAR <span class="sc">+</span> <span class="dv">1</span>, <span class="at">sep =</span> <span class="st">&quot;_&quot;</span>),</span>
+<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a>    <span class="at">nameyear_plus_one =</span> <span class="fu">paste</span>(PRECINCT,LOCALIT,YEAR <span class="sc">+</span> <span class="dv">1</span>, <span class="at">sep =</span> <span class="st">&quot;_&quot;</span>)</span>
+<span id="cb16-25"><a href="#cb16-25" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rename</span>(<span class="at">mail_excuse =</span> ml_xcs_, <span class="at">early =</span> erly___, <span class="at">prc_ba =</span> pct_bc_, <span class="at">med_hh_inc =</span> md_hh__, <span class="at">med_age =</span> md_g_st) <span class="sc">|&gt;</span></span>
+<span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(PRECINCT_I,PRECINCT,LOCALIT,YEAR,turnout,election_type,PRECINCT_A,density,pop_est,hh_est,prc_wht,prc_blc,prc_sn_s,prc_hsp,mail_excuse,early,prc_ba,med_hh_inc,med_age,prc_hh_no_car,pct_hh_,idyear,nameyear,idyear_plus_one,nameyear_plus_one)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="step-2-create-the-table-of-previous-year-values" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-create-the-table-of-previous-year-values">Step 2: Create the table of previous-year values</h3>
+<p>Because variables point to the following year, each row here will line up with the <em>next</em> year’s record for the same precinct.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>data_to_lag <span class="ot">&lt;-</span> unlagged_model_data <span class="sc">|&gt;</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(idyear_plus_one,nameyear_plus_one,</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>         <span class="at">prev_turnout =</span> turnout,</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>         <span class="at">prev_election_type =</span> election_type,</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>         <span class="at">prev_pop_est =</span> pop_est,</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>         <span class="at">prev_hh_est =</span> hh_est,</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>         <span class="at">prev_prc_wht =</span> prc_wht,</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>         <span class="at">prev_prc_blc =</span> prc_blc,</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>         <span class="at">prev_prc_sn_s =</span> prc_sn_s,</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>         <span class="at">prev_prc_hsp =</span> prc_hsp,</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>         <span class="at">prev_prc_ba =</span> prc_ba,</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>         <span class="at">prev_med_hh_inc =</span> med_hh_inc,</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>         <span class="at">prev_prc_hh_no_car =</span> prc_hh_no_car,</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>         <span class="at">prev_pct_hh_ =</span> pct_hh_,</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>         <span class="at">prev_med_age =</span> med_age,</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>         <span class="at">prev_density =</span> density</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="step-3-merge-lagged-data-with-current-year-known-data" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-merge-lagged-data-with-current-year-known-data">Step 3: Merge lagged data with current year known data</h3>
+<p>For the current year, we keep the identifiers, the outcome (<code>turnout</code>), and only the predictors that an administrator would know ahead of time: the type of election, the precinct’s area, and the voting rules (<code>mail_excuse</code>, <code>early</code>). We then merge the current year data to the lag table where its <code>idyear</code> equals the previous year’s “plus one” key. In effect, each row picks up the same precinct’s data from the year before.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>unlagged_model_data <span class="ot">&lt;-</span> unlagged_model_data <span class="sc">|&gt;</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(idyear,nameyear,PRECINCT_I,PRECINCT,LOCALIT,YEAR,turnout,election_type,PRECINCT_A,mail_excuse,early)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>model_data_id <span class="ot">&lt;-</span> unlagged_model_data <span class="sc">|&gt;</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(data_to_lag, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;idyear&quot;</span> <span class="ot">=</span> <span class="st">&quot;idyear_plus_one&quot;</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="sc">-</span>nameyear_plus_one)</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>id_matched <span class="ot">&lt;-</span> model_data_id <span class="sc">|&gt;</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(prev_turnout))</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>not_matched <span class="ot">&lt;-</span> model_data_id <span class="sc">|&gt;</span> <span class="fu">filter</span>(<span class="fu">is.na</span>(prev_turnout)) <span class="sc">|&gt;</span> <span class="fu">select</span>(<span class="sc">-</span><span class="fu">starts_with</span>(<span class="st">&quot;prev_&quot;</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="step-4-merge-the-remaining-unmatched-precincts-by-name-and-finalize-the-dataset" class="level3">
+<h3 class="anchored" data-anchor-id="step-4-merge-the-remaining-unmatched-precincts-by-name-and-finalize-the-dataset">Step 4: Merge the remaining unmatched precincts by name and finalize the dataset</h3>
+<p>For unmatched precincts, we retry the lag with the standardized name, locality, and year. Precincts that match by neither ID nor name (for example, brand-new or renumbered precincts) are dropped from our final dataset. Observations for 2015 are dropped because there is no 2014 data to supply their previous-year values.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>model_data_name <span class="ot">&lt;-</span> not_matched <span class="sc">|&gt;</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(data_to_lag, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;nameyear&quot;</span> <span class="ot">=</span> <span class="st">&quot;nameyear_plus_one&quot;</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="sc">-</span>idyear_plus_one)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>name_matched <span class="ot">&lt;-</span> model_data_name <span class="sc">|&gt;</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(prev_turnout))</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>model_data <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(id_matched, name_matched) <span class="sc">|&gt;</span> <span class="fu">filter</span>(YEAR <span class="sc">&gt;=</span> <span class="dv">2016</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
 </section>
 
 </main>

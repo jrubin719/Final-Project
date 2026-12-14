@@ -11,9 +11,9 @@ editor_options:
   chunk_output_type: console
 ---
 
-## Data Description
+## Voting and Election Science Team (VEST) Data
 
-Our data come from the **Voting and Election Science Team (VEST)**, based primarily at the University of Florida's Election Lab. [VEST](https://election.lab.ufl.edu/precinct-data/) produces "the only source of nationwide precinct boundary data enhanced with precinct election results for recent United States elections." The primary purpose of VEST data is redistricting where is has been used to determine the potential electoral results of different maps by redistricting commissions and judges. News organizations and election progrnosticators have also used them for election reporting and visualization. Datasets are available by year and state through the [Harvard Dataverse](https://dataverse.harvard.edu/dataverse/electionscience). VEST data is free for public-use through 2021, data for 2022 through 2024 is available for paid subscribers.
+Our outcome data comes from the **Voting and Election Science Team (VEST)**, based primarily at the University of Florida's Election Lab. [VEST](https://election.lab.ufl.edu/precinct-data/) produces "the only source of nationwide precinct boundary data enhanced with precinct election results for recent United States elections." The primary purpose of VEST data is redistricting where is has been used to determine the potential electoral results of different maps by redistricting commissions and judges. News organizations and election progrnosticators have also used them for election reporting and visualization. Datasets are available by year and state through the [Harvard Dataverse](https://dataverse.harvard.edu/dataverse/electionscience). VEST data is free for public-use through 2021, data for 2022 through 2024 is available for paid subscribers.
 
 For this project, we use Virginia voting results at the precinct level. As explained previously, this decision was made because elections occur in Virginia every year. In addition to presidential and midterm elections occuring in even years, gubernatorial elections are held alongside elections for Lieutenent Governor, Attorney General, and all 100 House of Delegates seats in the first odd year after the presidential election. In the second odd year after the presidential election, elections are held for all 100 House of Delegates seats and 40 State Senate seats. Consequently, we have access to VEST data for Virginia for every year from 2015 through 2021 including elections for:
 
@@ -22,8 +22,6 @@ For this project, we use Virginia voting results at the precinct level. As expla
 - Governor, Lieutenant Governor, and Attorney General (2017 and 2021),
 - House of Delegates (2015, 2017, and 2019),
 - and State Senate (2015 and 2019).
-
-## Precinct Data Cleaning
 
 The VEST files arrive as separate shapefiles for each year. Cleaning puts them on a common footing: valid geometries, one coordinate system, a year identifier, and numeric vote columns, all stacked into a single dataset.
 
@@ -170,7 +168,7 @@ precincts_clean <- st_cast(precincts_clean, "MULTIPOLYGON")
 st_write(precincts_clean, "Data/precinct_data.shp", append = FALSE)
 ```
 
-## American Community Survey data
+## American Community Survey Data
 
 We complement election turnout data with data from the **5-year American Community Survey** at the tract level.
 
@@ -301,7 +299,7 @@ acsdata <- left_join(x = tracts,
 write_sf(acsdata, "Data/acs_tract_data.shp", append = FALSE)
 ```
 
-## Election Policy data
+## Election Policy Data
 
 We also capture changes in election administration through the **American National Election Studies** surveys which ask state election administrators regarding different rules about elections in their state including the prescence of early voting and no-excuse mail voting.
 
@@ -342,3 +340,251 @@ policysurvey <- policysurvey |>
 write.csv(policysurvey, "Data/policy_survey_cleaned.csv")
 ```
 
+## Merging the Datasets
+
+### Step 1: Load the ACS tract-level data, precinct turnout data, and Virginia election policy survey data
+
+For the election policy data, the only variables with any variance over the sample period is whether an excuse was required for mail and early in-person voting. We remove the remaining policy variables.
+
+```{r}
+#install.packages(c("sf","tidyverse","tidycensus","tigris","readxl"))
+
+library(sf)
+library(tidyverse)
+library(tidycensus)
+library(tigris)
+library(readxl)
+
+acsdata <- read_sf("Data/acs_tract_data.shp")
+
+acsdata <- acsdata |>
+  rename(YEAR = year)
+
+precincts_cleaned <- read_sf("Data/precinct_data.shp")
+policysurvey <- read_csv("Data/policy_survey_cleaned.csv")
+
+policysurvey <- policysurvey |>
+  complete(year = full_seq(year, 1)) |>
+  select(-c(`...1`, state, all_mail, early_voting)) |>
+  mutate(
+    mail_excuse_req = ifelse(year > 2019, 0, 1),
+    early_voting_excuse_req = ifelse(year > 2018, 0, 1)
+  ) |>
+  rename(YEAR = year)
+```
+
+### Step 2: Merge precinct turnout and election policy data by year
+
+```{r}
+precincts_cleaned <- left_join(x = precincts_cleaned,
+                               y = policysurvey,
+                               by = "YEAR")
+```
+
+### Step 3: Merge ACS tract-level data and precinct turnout
+
+#### Step 3a
+
+First, geometries are validated and we reproject to EPSG:5070. Census tract land area is also calculated.
+
+```{r}
+precincts_cleaned <- st_make_valid(precincts_cleaned)
+precincts_cleaned <- st_transform(precincts_cleaned, 5070)
+acsdata <- st_make_valid(acsdata)
+acsdata <- st_transform(acsdata, 5070)
+
+acsdata$TRACT_AREA_M2 <- as.numeric(st_area(acsdata))
+```
+
+#### Step 3b
+
+In `sf`, each attribute has an attribute-geometry relationship (`agr`) that tells R how the value behaves if the geometry is cut into pieces. We set every column in the ACS tract-level and precinct turnout data to `"aggregate"` as a starting point, meaning the value is a total over the whole shape (like a population count). From there, we can re-specify other columns. `"identity"` marks columns that identify a geometry (IDs, names, year). These values describe the whole shape rather than a part of it. `"constant"` marks values that are the same everywhere within the shape, so a piece of the shape keeps the same value. Median income and age are treated this way, along with total tract and precinct land area, election-type indicators, and voting-policy variables.
+
+```{r}
+st_agr(acsdata) <- "aggregate"
+st_agr(acsdata) <- c(
+  GEOID = "identity",
+  year = "identity",
+  NAME = "identity",
+  med_hh_inc = "constant",
+  med_age = "constant",
+  TRACT_AREA_M2 = "constant"
+)
+
+st_agr(precincts_cleaned) <- "aggregate"
+st_agr(precincts_cleaned) <- c(
+  PRECINCT_I = "identity",
+  COUNTYF = "identity",
+  LOCALIT = "identity",
+  PRECINCT = "identity",
+  YEAR = "identity",
+  PRECINCT_A = "constant",
+  prsdnty = "constant",
+  senatyr = "constant",
+  gvrnryr = "constant",
+  sttsnty = "constant",
+  mail_excuse_req = "constant",
+  early_voting_excuse_req = "constant"
+)
+```
+
+#### Step 3c
+
+To actually merge the datasets, we use `st_intersection()` which returns every area where a precinct and a tract overlap, producing one "sliver" per precinct-tract pair. Since we loop over each election year, each year's precincts are matched with the ACS data for the same year. 
+
+```{r}
+# Use st_intersection to get sliver of each tract within each precinct
+result <- map_dfr(unique(precincts_cleaned$YEAR), \(y) {
+  st_intersection(
+    filter(precincts_cleaned, YEAR == y),
+    filter(acsdata, YEAR == y) |> select(-YEAR)
+  )
+})
+```
+
+#### Step 3d
+
+Next we calculate each sliver's share of its tract using the area of each precinct-tract sliver in square meters. Using this share, we sum up the slivers at the precinct-level for each year. Once totaled, we calculate the share of the population with a bachelor's degree or higher and the share of households with at least one car. Although not a true median, we estimate the precinct median household income and median age using weighted averages of tract medians. 
+
+```{r}
+result <- result |>
+  mutate(
+    part_area = as.numeric(st_area(geometry)),
+    part_share_of_tract = part_area / TRACT_AREA_M2,
+    weight = pop * part_share_of_tract,
+    hh_weight = hh * part_share_of_tract
+  )
+
+demographics <- st_drop_geometry(result) |>
+  group_by(PRECINCT_I, YEAR) |>
+  summarize(
+    pop_est = sum(weight, na.rm = TRUE),
+    hh_est = sum(hh_weight, na.rm = TRUE),
+    
+    pop_white_est = sum(white * part_share_of_tract, na.rm = TRUE),
+    pop_black_est = sum(black * part_share_of_tract, na.rm = TRUE),
+    pop_asian_est = sum(asian * part_share_of_tract, na.rm = TRUE),
+    pop_hispanic_est = sum(hispanic * part_share_of_tract, na.rm = TRUE),
+    
+    bachelor_est = sum(bachelor * part_share_of_tract, na.rm = TRUE),
+    master_est = sum(master * part_share_of_tract, na.rm = TRUE),
+    prof_deg_est = sum(prof_deg * part_share_of_tract, na.rm = TRUE),
+    phd_est = sum(phd * part_share_of_tract, na.rm = TRUE),
+    pct_bach_plus = (bachelor_est + master_est + prof_deg_est + phd_est) / pop_est,
+    
+    no_car_est = sum(hh_no_car * part_share_of_tract, na.rm = TRUE),
+    pct_hh_car = (hh_est - no_car_est) / hh_est,
+    
+    med_hh_inc_est = sum(med_hh_inc * hh_weight, na.rm = TRUE) / hh_est,
+    med_age_est = sum(med_age * weight, na.rm = TRUE) / pop_est
+  ) |>
+  ungroup()
+```
+
+#### Step 3e
+
+Finally, the cleaned precinct-level demographics can be merged with the precinct-level turnout data by precinct ID and year.
+
+```{r}
+precincts_final <- left_join(x = precincts_cleaned,
+                             y = demographics,
+                             by = c("PRECINCT_I","YEAR"))
+
+st_write(precincts_final, "Data/precinct_data_for_model.shp", append = FALSE)
+```
+
+## Transform into Model Data
+
+### Step 1: Create the outcome and predictor variables
+
+To prepare the data for the model we:
+1. Standardize precinct names by lower-casing them and removing every character except letters and numbers 
+2. Calculate the outcome as the highest vote total among the races that *were* on the ballot. 
+4. Convert the estimated population by race and ethnicity into shares of the precinct population. 
+5. Collapse the four election-year indicators into one categorical variable so we only count the "most important" type of election each year.
+6. Calculate the share of households without a car and population density in people per square kilometer.
+7. Create a key combining the precinct ID and year and a second key from the standardized name, locality, and year which is used as a backup when IDs don't match. The same keys with one year added are created for lagging.
+
+```{r}
+all_data <- read_sf("Data/precinct_data_for_model.shp")
+
+unlagged_model_data <- all_data |>
+  st_drop_geometry() |>
+  mutate(
+    PRECINCT = str_remove_all(str_to_lower(PRECINCT), "[^a-z0-9]"),
+    turnout = pmax(presdnt,senate,governr,ltgvrnr,attrnyg,statsnt,delegat, na.rm = TRUE),
+    prc_wht = pp_wht_ / pop_est,
+    prc_blc = pp_blc_ / pop_est,
+    prc_sn_s = pp_sn_s / pop_est,
+    prc_hsp = pp_hsp_ / pop_est,
+    election_type = case_when(
+      prsdnty == 1 ~ "President",
+      gvrnryr == 1 ~ "Governor",
+      senatyr == 1 ~ "Senate Midterm",
+      sttsnty == 1 ~ "Legislative Only",
+      TRUE ~ NA
+    ),
+    prc_hh_no_car = n_cr_st / hh_est,
+    density = pop_est / (PRECINCT_A / 1000000),
+    idyear = paste(PRECINCT_I,YEAR, sep = "_"),
+    nameyear = paste(PRECINCT,LOCALIT,YEAR, sep = "_"),
+    idyear_plus_one = paste(PRECINCT_I,YEAR + 1, sep = "_"),
+    nameyear_plus_one = paste(PRECINCT,LOCALIT,YEAR + 1, sep = "_")
+  ) |>
+  rename(mail_excuse = ml_xcs_, early = erly___, prc_ba = pct_bc_, med_hh_inc = md_hh__, med_age = md_g_st) |>
+  select(PRECINCT_I,PRECINCT,LOCALIT,YEAR,turnout,election_type,PRECINCT_A,density,pop_est,hh_est,prc_wht,prc_blc,prc_sn_s,prc_hsp,mail_excuse,early,prc_ba,med_hh_inc,med_age,prc_hh_no_car,pct_hh_,idyear,nameyear,idyear_plus_one,nameyear_plus_one)
+```
+
+### Step 2: Create the table of previous-year values
+
+Because variables point to the following year, each row here will line up with the *next* year's record for the same precinct.
+
+```{r}
+data_to_lag <- unlagged_model_data |>
+  select(idyear_plus_one,nameyear_plus_one,
+         prev_turnout = turnout,
+         prev_election_type = election_type,
+         prev_pop_est = pop_est,
+         prev_hh_est = hh_est,
+         prev_prc_wht = prc_wht,
+         prev_prc_blc = prc_blc,
+         prev_prc_sn_s = prc_sn_s,
+         prev_prc_hsp = prc_hsp,
+         prev_prc_ba = prc_ba,
+         prev_med_hh_inc = med_hh_inc,
+         prev_prc_hh_no_car = prc_hh_no_car,
+         prev_pct_hh_ = pct_hh_,
+         prev_med_age = med_age,
+         prev_density = density
+  )
+```
+
+### Step 3: Merge lagged data with current year known data
+
+For the current year, we keep the identifiers, the outcome (`turnout`), and only the predictors that an administrator would know ahead of time: the type of election, the precinct's area, and the voting rules (`mail_excuse`, `early`). We then merge the current year data to the lag table where its `idyear` equals the previous year's "plus one" key. In effect, each row picks up the same precinct's data from the year before.
+
+```{r}
+unlagged_model_data <- unlagged_model_data |>
+  select(idyear,nameyear,PRECINCT_I,PRECINCT,LOCALIT,YEAR,turnout,election_type,PRECINCT_A,mail_excuse,early)
+
+model_data_id <- unlagged_model_data |>
+  left_join(data_to_lag, by = c("idyear" = "idyear_plus_one")) |>
+  select(-nameyear_plus_one)
+
+id_matched <- model_data_id |> filter(!is.na(prev_turnout))
+not_matched <- model_data_id |> filter(is.na(prev_turnout)) |> select(-starts_with("prev_"))
+```
+
+### Step 4: Merge the remaining unmatched precincts by name and finalize the dataset
+
+For unmatched precincts, we retry the lag with the standardized name, locality, and year. Precincts that match by neither ID nor name (for example, brand-new or renumbered precincts) are dropped from our final dataset. Observations for 2015 are dropped because there is no 2014 data to supply their previous-year values.
+
+```{r}
+model_data_name <- not_matched |>
+  left_join(data_to_lag, by = c("nameyear" = "nameyear_plus_one")) |>
+  select(-idyear_plus_one)
+
+name_matched <- model_data_name |> filter(!is.na(prev_turnout))
+
+model_data <- bind_rows(id_matched, name_matched) |> filter(YEAR >= 2016)
+```
