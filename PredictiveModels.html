@@ -2251,14 +2251,15 @@ vertical-align: -.125em;
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">election_type =</span> <span class="fu">factor</span>(election_type, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">&quot;President&quot;</span>,<span class="st">&quot;Governor&quot;</span>,<span class="st">&quot;Senate Midterm&quot;</span>,<span class="st">&quot;Legislative Only&quot;</span>)),</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">off_year =</span> <span class="fu">if_else</span>(YEAR <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">2017</span>,<span class="dv">2019</span>,<span class="dv">2021</span>),<span class="dv">1</span>,<span class="dv">0</span>)</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co"># set seed so it&#39;s reproducible</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">12340000</span>)</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="co"># split the data</span></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>train <span class="ot">&lt;-</span> model_data <span class="sc">|&gt;</span> <span class="fu">filter</span>(YEAR <span class="sc">&lt;</span> <span class="dv">2021</span>)</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>test <span class="ot">&lt;-</span> model_data <span class="sc">|&gt;</span> <span class="fu">filter</span>(YEAR <span class="sc">==</span> <span class="dv">2021</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(turnout <span class="sc">&gt;</span> <span class="dv">0</span>)</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="co"># set seed so it&#39;s reproducible</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">12340000</span>)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="co"># split the data</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>train <span class="ot">&lt;-</span> model_data <span class="sc">|&gt;</span> <span class="fu">filter</span>(YEAR <span class="sc">&lt;</span> <span class="dv">2021</span>)</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>test <span class="ot">&lt;-</span> model_data <span class="sc">|&gt;</span> <span class="fu">filter</span>(YEAR <span class="sc">==</span> <span class="dv">2021</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -2407,9 +2408,9 @@ vertical-align: -.125em;
 <td>46.4</td>
 <td>0.333</td>
 <td>427</td>
-<td>88.5</td>
+<td>88.4</td>
 <td>320</td>
-<td>60.4</td>
+<td>60.3</td>
 </tr>
 </tbody>
 </table>
@@ -2477,7 +2478,7 @@ vertical-align: -.125em;
 </details>
 </div>
 <p><strong>Model 2</strong> - second training set, elastic net</p>
-<p>The penalty for the best model was 0.001 while the mixture was 1, leaning more toward lasso regression. However, with a penalty that small, the model is essentially a normal linear regression. It does perform better compared to the 2020 fold of Model 1, but that could be due to the fact that Model 2 is tuned specifically to 2020 and Model 1 is not.</p>
+<p>The penalty for the best model was 0.001 while the mixture was .889, leaning more toward lasso regression. However, with a penalty that small, the model is essentially a normal linear regression. It does perform better compared to the 2020 fold of Model 1, but that could be due to the fact that Model 2 is tuned specifically to 2020 and Model 1 is not.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2490,7 +2491,7 @@ vertical-align: -.125em;
 <tbody>
 <tr class="odd">
 <td>0.001</td>
-<td>1</td>
+<td>0.889</td>
 <td>522</td>
 <td>374</td>
 </tr>
@@ -2548,7 +2549,7 @@ vertical-align: -.125em;
 </details>
 </div>
 <p><strong>Model 3</strong> - first training set, random forests</p>
-<p>The predictors sampled was 2 for the best model, while minimum node size was 54. The model shares similar error values to that of the Model 1.</p>
+<p>The predictors sampled was 2 for the best model, while minimum node size was 2, really small (we decided not to allow lower since having a minimum node size of 1 didn’t seem to make sense). The model shares similar error values to that of the Model 1.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2563,11 +2564,11 @@ vertical-align: -.125em;
 <tbody>
 <tr class="odd">
 <td>2</td>
-<td>54</td>
+<td>2</td>
 <td>423</td>
-<td>102</td>
+<td>103</td>
 <td>324</td>
-<td>83.9</td>
+<td>89.4</td>
 </tr>
 </tbody>
 </table>
@@ -2583,18 +2584,18 @@ vertical-align: -.125em;
 <tbody>
 <tr class="odd">
 <td>Assess 2018</td>
-<td>461</td>
-<td>397</td>
+<td>474</td>
+<td>411</td>
 </tr>
 <tr class="even">
 <td>Assess 2019</td>
-<td>231</td>
-<td>157</td>
+<td>224</td>
+<td>145</td>
 </tr>
 <tr class="odd">
 <td>Assess 2020</td>
-<td>577</td>
-<td>418</td>
+<td>571</td>
+<td>416</td>
 </tr>
 </tbody>
 </table>
@@ -2635,7 +2636,7 @@ vertical-align: -.125em;
 </details>
 </div>
 <p><strong>Model 4</strong> - second training set, random forests</p>
-<p>The predictors sampled was 7 for the best model, while minimum node size was 2, really small (we decided not to allow lower since having a minimum node size of 1 didn’t seem to make sense). The model shares similar error values to that of the Model 2, but predicts 2020 better than Model 3 probably for the same reasons of tuning.</p>
+<p>The predictors sampled was 7 for the best model, while minimum node size was 2, once again. The model shares similar error values to that of the Model 2, but predicts 2020 better than Model 3 probably for the same reasons of tuning.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2649,8 +2650,8 @@ vertical-align: -.125em;
 <tr class="odd">
 <td>7</td>
 <td>2</td>
-<td>506</td>
-<td>371</td>
+<td>508</td>
+<td>373</td>
 </tr>
 </tbody>
 </table>
@@ -2722,13 +2723,13 @@ vertical-align: -.125em;
 <td>-</td>
 <td>320</td>
 <td>427</td>
-<td>60.4</td>
-<td>88.5</td>
+<td>60.3</td>
+<td>88.4</td>
 </tr>
 <tr class="even">
 <td>Elastic Net - election type (2)</td>
 <td>0.001</td>
-<td>1</td>
+<td>0.889</td>
 <td>-</td>
 <td>-</td>
 <td>374</td>
@@ -2741,11 +2742,11 @@ vertical-align: -.125em;
 <td>-</td>
 <td>-</td>
 <td>2</td>
-<td>54</td>
+<td>2</td>
 <td>324</td>
 <td>423</td>
-<td>83.9</td>
-<td>102</td>
+<td>89.4</td>
+<td>103</td>
 </tr>
 <tr class="even">
 <td>Random Forest - election type (4)</td>
@@ -2753,8 +2754,8 @@ vertical-align: -.125em;
 <td>-</td>
 <td>7</td>
 <td>2</td>
-<td>371</td>
-<td>506</td>
+<td>373</td>
+<td>508</td>
 <td>-</td>
 <td>-</td>
 </tr>

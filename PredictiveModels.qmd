@@ -33,7 +33,8 @@ model_data <- model_data |>
   mutate(
     election_type = factor(election_type, levels = c("President","Governor","Senate Midterm","Legislative Only")),
     off_year = if_else(YEAR %in% c(2017,2019,2021),1,0)
-  )
+  ) |>
+  filter(turnout > 0)
 
 # set seed so it's reproducible
 set.seed(12340000)
@@ -157,7 +158,7 @@ The penalty for the best model was 46.4 while the mixture was .333, leaning more
 
 | Penalty | Mixture | RMSE | RMSE Std. error | MAE | MAE Std. error |
 |---------|---------|------|-----------------|-----|----------------|
-| 46.4    | 0.333   | 427  | 88.5            | 320 | 60.4           |
+| 46.4    | 0.333   | 427  | 88.4            | 320 | 60.3           |
 
 Unsurprisingly, the model performed worst on the 2020 fold, which was influenced a lot by COVID.
 
@@ -206,11 +207,11 @@ best_enet_res_one <- enet_res_one |>
 
 **Model 2** - second training set, elastic net
 
-The penalty for the best model was 0.001 while the mixture was 1, leaning more toward lasso regression. However, with a penalty that small, the model is essentially a normal linear regression. It does perform better compared to the 2020 fold of Model 1, but that could be due to the fact that Model 2 is tuned specifically to 2020 and Model 1 is not.
+The penalty for the best model was 0.001 while the mixture was .889, leaning more toward lasso regression. However, with a penalty that small, the model is essentially a normal linear regression. It does perform better compared to the 2020 fold of Model 1, but that could be due to the fact that Model 2 is tuned specifically to 2020 and Model 1 is not.
 
 | Penalty | Mixture | RMSE | MAE |
 |---------|---------|------|-----|
-| 0.001   | 1       | 522  | 374 |
+| 0.001   | 0.889   | 522  | 374 |
 
 ```{r}
 #| code-fold: true
@@ -265,19 +266,19 @@ rf_mod <- rand_forest(trees = 500, mtry = tune(), min_n = tune()) |>
 
 **Model 3** - first training set, random forests
 
-The predictors sampled was 2 for the best model, while minimum node size was 54. The model shares similar error values to that of the Model 1.
+The predictors sampled was 2 for the best model, while minimum node size was 2, really small (we decided not to allow lower since having a minimum node size of 1 didn't seem to make sense). The model shares similar error values to that of the Model 1.
 
 | Mtry  | Min_n | RMSE | RMSE Std. error | MAE | MAE Std. error |
 |-------|-------|------|-----------------|-----|----------------|
-| 2     | 54    | 423  | 102             | 324 | 83.9           |
+| 2     | 2     | 423  | 103             | 324 | 89.4           |
 
 We see a similar trend for 2020, but this model seems to perform better on 2019 than Model 1, while it performs worse on 2018.
 
 | Fold        | RMSE | MAE |
 |-------------|------|-----|
-| Assess 2018 | 461  | 397 |
-| Assess 2019 | 231  | 157 |
-| Assess 2020 | 577  | 418 |
+| Assess 2018 | 474  | 411 |
+| Assess 2019 | 224  | 145 |
+| Assess 2020 | 571  | 416 |
 
 
 ```{r}
@@ -318,11 +319,11 @@ best_rf_res_one <- rf_res_one |>
 
 **Model 4** - second training set, random forests
 
-The predictors sampled was 7 for the best model, while minimum node size was 2, really small (we decided not to allow lower since having a minimum node size of 1 didn't seem to make sense). The model shares similar error values to that of the Model 2, but predicts 2020 better than Model 3 probably for the same reasons of tuning.
+The predictors sampled was 7 for the best model, while minimum node size was 2, once again. The model shares similar error values to that of the Model 2, but predicts 2020 better than Model 3 probably for the same reasons of tuning.
 
 | Mtry | Min_n | RMSE | MAE |
 |------|-------|------|-----|
-| 7    | 2     | 506  | 371 |
+| 7    | 2     | 508  | 373 |
 
 ```{r}
 #| code-fold: true
@@ -359,10 +360,10 @@ Below, we list out the best models for each type and training fold set.
 
 | Model                            | Penalty | Mixture | Mtry | Min_n | MAE | RMSE | MAE std. error | RMSE std. error |
 |----------------------------------|---------|---------|------|-------|-----|------|----------------|-----------------|
-| Elastic Net - on/off year (1)    | 46.4    | 0.333   | -    | -     | 320 | 427  | 60.4           | 88.5            |
-| Elastic Net - election type (2)  | 0.001   | 1       | -    | -     | 374 | 522  | -              | -               |
-| Random Forest - on/off year (3)  | -       | -       | 2    | 54    | 324 | 423  | 83.9           | 102             |
-| Random Forest - election type (4)| -       | -       | 7    | 2     | 371 | 506  | -              | -               |
+| Elastic Net - on/off year (1)    | 46.4    | 0.333   | -    | -     | 320 | 427  | 60.3           | 88.4            |
+| Elastic Net - election type (2)  | 0.001   | 0.889   | -    | -     | 374 | 522  | -              | -               |
+| Random Forest - on/off year (3)  | -       | -       | 2    | 2     | 324 | 423  | 89.4           | 103             |
+| Random Forest - election type (4)| -       | -       | 7    | 2     | 373 | 508  | -              | -               |
 
 ```{r}
 #| code-fold: true

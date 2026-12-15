@@ -18,7 +18,8 @@ model_data <- model_data |>
   mutate(
     election_type = factor(election_type, levels = c("President","Governor","Senate Midterm","Legislative Only")),
     off_year = if_else(YEAR %in% c(2017,2019,2021),1,0)
-  )
+  ) |>
+  filter(turnout > 0)
 
 # set seed so it's reproducible
 set.seed(12340000)
@@ -243,3 +244,8 @@ best_models <- bind_rows(
   select(model, penalty, mixture, mtry, min_n, n, .metric, mean, std_err) |>
   pivot_wider(names_from = .metric, values_from = c(mean, std_err)) |>
   rename(rmse = mean_rmse, mae = mean_mae,rmse_se = std_err_rmse, mae_se = std_err_mae)
+
+# finalize workflow for the best model and save it so other scripts can access
+
+final_wf <- enet_wf_one |> finalize_workflow(select_best(enet_res_two, metric = "rmse"))
+saveRDS(final_wf, "Data/elastic_net_final_wf.rds")
