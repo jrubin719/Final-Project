@@ -1,6 +1,6 @@
 ---
 title: "Results and Discussion"
-author: Justin Hamilton and Josh Rubin
+author: Josh Rubin and Justin Hamilton
 format:
   html:
    embed-resources: true
@@ -115,7 +115,9 @@ This means that even errors of a couple hundred could be relatively consequentia
 #| code-fold: true
 
 summary(pred$error)
-hist(pred$error)
+hist(pred$error,
+     main = "Distribution of Prediction Errors",
+     xlab = "Prediction Error")
 ```
 
 We can demonstrate the under-prediction problem even further with the graph below. These prediction errors get larger as turnout does, meaning that precincts of all levels would potentially be under-predicted proportionally to their their normal turnout.
@@ -128,6 +130,8 @@ pred |>
   ggplot(aes(x = turnout, y = .pred)) +
   geom_abline(linetype = "dashed", color = "grey") +
   geom_point(alpha = 0.3) +
+  scale_x_continuous(labels = comma) +
+  scale_y_continuous(labels = comma) +
   labs(
     x = "Actual 2021 turnout",
     y = "Predicted 2021 turnout",
@@ -148,20 +152,26 @@ In an attempt to diagnose the problem, we came across something interesting with
 pred |>
   ggplot(aes(x = prev_prc_white, y = .pred, color = over_pred)) +
   geom_point(alpha = 0.3) +
+  scale_x_continuous(labels = percent) +
+  scale_y_continuous(labels = comma) +
   labs(
-    x = "Prev Year Proportion White", 
+    x = "Prev. Year Proportion White", 
     y = "Predicted 2021 turnout",
-    title = "Proportion of Population White by Predictions"
+    title = "Proportion of Population White by Predictions",
+    color = "Over/Under-Prediction"
   ) +
   theme_minimal()
 
 pred |>
   ggplot(aes(x = prev_prc_white, y = error, color = over_pred)) +
   geom_point(alpha = 0.3) +
+  scale_x_continuous(labels = percent) +
+  scale_y_continuous(labels = comma) +
   labs(
-    x = "Prev Year Proportion White", 
+    x = "Prev. Year Proportion White", 
     y = "Error of Predicted 2021 turnout",
-    title = "Proportion of Population White by Prediction Error"
+    title = "Proportion of Population White by Prediction Error",
+    color = "Over/Under-Prediction"
   ) +
   theme_minimal()
 ```
