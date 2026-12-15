@@ -11,6 +11,175 @@ editor_options:
   chunk_output_type: console
 ---
 
-::: {style="text-align:left;"}
-[← Back to Data Collection, Cleaning, and Transformation](https://jrubin719.github.io/Final-Project/DataDescription){.back-btn}
+::: {style="display:flex; justify-content:space-between;"}
+[← Back to Data Collection, Cleaning, and Transformation](https://jrubin719.github.io/Final-Project/DataDescription)
+
+[Continue to Predictive Models →](https://jrubin719.github.io/Final-Project/PredictiveModels)
+:::
+
+## Setup
+
+```{r}
+library(tidyverse)
+library(sf)
+library(scales)
+
+# Read the shapefile and data without the geometry
+precincts <- read_sf("Data/precinct_data_for_model.shp")
+data <- read.csv("Data/precinct_data_for_model.csv")
+
+glimpse(data)
+```
+
+## Data Coverage
+
+```{r}
+# How many precincts do we have in each year and election type?
+data |>
+  count(YEAR, election_type) |>
+  ggplot(aes(x = factor(YEAR), y = n, fill = election_type)) +
+  geom_col() +
+  scale_y_continuous(labels = comma) +
+  labs(title = "Precincts by year and election type",
+       x = "Year", y = "Precincts", fill = "Election type") +
+  theme_minimal()
+```
+
+## Turnout
+
+```{r}
+ggplot(data, aes(x = turnout)) +
+  geom_histogram(bins = 50, fill = "steelblue", color = "white") +
+  scale_x_continuous(labels = comma) +
+  labs(title = "Distribution of precinct turnout", x = "Turnout", y = "Precincts")  +
+  theme_minimal()
+
+data |>
+  mutate(turnout_rate = prev_turnout / prev_pop_est) |>
+  ggplot(aes(x = turnout_rate)) +
+  geom_histogram(bins = 50, fill = "steelblue", color = "white") +
+  scale_x_continuous(labels = percent, limits = c(0, 1)) +
+  labs(title = "Distribution of precinct turnout rate",
+       x = "Turnout as a share of population", y = "Precincts")  +
+  theme_minimal()
+```
+
+```{r}
+ggplot(data, aes(x = election_type, y = turnout)) +
+  geom_boxplot(fill = "grey90") +
+  scale_y_continuous(labels = comma) +
+  labs(title = "Turnout by election type", x = "Election type", y = "Turnout") +
+  theme_minimal()
+```
+
+```{r}
+# Average turnout in each election year
+data |>
+  group_by(YEAR, election_type) |>
+  summarize(mean_turnout = mean(turnout, na.rm = TRUE)) |>
+  ungroup() |>
+  ggplot(aes(x = YEAR, y = mean_turnout, color = election_type)) +
+  geom_point(size = 3) +
+  geom_line() +
+  scale_y_continuous(labels = comma) +
+  labs(title = "Average turnout over time",
+       x = "Year", y = "Mean turnout", color = "Election type") +
+  theme_minimal()
+```
+
+## Demographics (Prior Year)
+
+```{r}
+# Put the demographic columns into one long column so we can facet
+demo_long <- data |>
+  select(turnout, election_type, 
+         `% White` = prev_prc_white, 
+         `% Black` = prev_prc_black, 
+         `% Asian` = prev_prc_asian, 
+         `% Hispanic` =prev_prc_hispanic, 
+         `Median age` = prev_med_age_est, 
+         `Median HH income` = prev_med_hh_inc_est, 
+         `% with a Bachelors +` = prev_pct_bach_plus, 
+         `% of HH with a car` = prev_pct_hh_car, 
+         `Population density` = prev_density) |>
+  pivot_longer(-c(turnout, election_type), names_to = "variable", values_to = "value")
+```
+
+```{r}
+ggplot(demo_long, aes(x = value, y = turnout)) +
+  geom_point(alpha = 0.05) +
+  geom_smooth(color = "red") +
+  facet_wrap(~ variable, scales = "free") +
+  scale_y_continuous(labels = comma) +
+  labs(title = "Turnout vs. demographics", x = NULL, y = "Turnout") + 
+  theme_minimal()
+```
+
+```{r}
+# Does the relationship change by election type?
+ggplot(demo_long, aes(x = value, y = turnout, color = election_type)) +
+  geom_smooth(se = FALSE) +
+  facet_wrap(~ variable, scales = "free") +
+  scale_y_continuous(labels = comma) +
+  labs(title = "Turnout vs. demographics, by election type",
+       x = NULL, y = "Turnout", color = "Election type") + 
+  theme_minimal()
+```
+
+## Policy Variables
+
+```{r}
+policy_long <- data |>
+  select(turnout, election_type, `IPEV Excuse Required?` = early_voting_excuse_req, `Mail Voting Excuse Required?` = mail_excuse_req) |>
+  pivot_longer(-c(turnout, election_type), names_to = "variable", values_to = "value") 
+
+ggplot(policy_long, aes(x = value, y = turnout)) +
+  geom_point(alpha = 0.1) +
+  geom_smooth(method = "lm", color = "red") +
+  facet_wrap(~ variable, scales = "free_x") +
+  scale_x_continuous(breaks = c(0, 1), labels = c("No","Yes")) +
+  scale_y_continuous(labels = comma) +
+  labs(title = "Turnout vs. policy variables", x = NULL, y = "Turnout") + 
+  theme_minimal()
+```
+
+## Geography
+
+```{r}
+# Map 2021 turnout
+precincts |>
+  filter(YEAR == 2021) |>
+  ggplot() +
+  geom_sf(aes(fill = turnout), color = NA) +
+  scale_fill_viridis_c(labels = comma, option = "magma", direction = -1) +
+  labs(title = "Precinct turnout, 2021", fill = "Turnout") +
+  theme_void()
+```
+
+```{r}
+# Average turnout in each locality
+data |>
+  group_by(LOCALIT) |>
+  summarise(mean_turnout = mean(turnout, na.rm = TRUE)) |>
+  ggplot(aes(x = mean_turnout)) +
+  geom_histogram(bins = 30, fill = "steelblue", color = "white") +
+  scale_x_continuous(labels = comma) +
+  scale_y_continuous(labels = label_comma(accuracy = 1)) +
+  labs(title = "Average turnout across localities",
+       x = "Mean turnout", y = "Localities") +
+  theme_minimal()
+```
+
+## Takeaways
+
+- **Turnout:** Raw turnout has a right tail. Normalizing it with respect to population yields a more normal looking distribution but there is still a noticeable left skew.
+- **Election type:** Turnout is highest for presidential elections and lowest for legislative elections which occur in "off years". Turnout for gubernatorial elections can rival midterm elections (especially if a US Senate seat is up).
+- **Demographics:** Precincts with older residents, higher levels of education, car ownership, and household income tend to have larger turnout levels. 
+- **Policy:** Changes to rules on mail voting seem to have slightly increased precinct-level turnout which can accumulate to larger statewide changes. Changes in rules for early in-person voting do not seem to have made any difference.
+- **Geography:** Northern VA, Richmond suburbs, and the Peninsula generally hav the highest turnout. Williamsburg is always a high performer. Most counties' precinct average below 2,000.
+
+::: {style="display:flex; justify-content:space-between;"}
+[← Back to Data Collection, Cleaning, and Transformation](https://jrubin719.github.io/Final-Project/DataDescription)
+
+[Continue to Predictive Models →](https://jrubin719.github.io/Final-Project/PredictiveModels)
 :::
