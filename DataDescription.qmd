@@ -601,3 +601,5 @@ precincts_final <- model_data |>
   left_join(precincts_final |> select(PRECINCT_I,YEAR,geometry), by = c("PRECINCT_I","YEAR")) |>
   st_as_sf()
 ```
+
+[← Back to Overview](https://jrubin719.github.io/Final-Project/){.back-btn}
