@@ -10,6 +10,11 @@ editor: source
 editor_options: 
   chunk_output_type: console
 ---
+::: {style="display:flex; justify-content:space-between;"}
+[← Back to Exploratory Data Analysis](https://jrubin719.github.io/Final-Project/EDA)
+
+[Continue to Results →](https://jrubin719.github.io/Final-Project/PredictiveModels)
+:::
 
 ## Overview of Modeling
 
@@ -385,3 +390,9 @@ Based on our results, we choose the Elastic Net - on/off year (Model 1) as our b
 We might typically prefer the RMSE because RMSE penalizes the model even more for larger errors. We would want to avoid this in turnout prediction. However, the difference is negligible, especially next to the standard errors. We prefer Model 1 because of it's lower standard errors and nearly identical RMSE and MAE. Lower standard errors would theoretically help our model produce more consistent reliable estimates. 
 
 We apply this to test data in the next section.
+
+::: {style="display:flex; justify-content:space-between;"}
+[← Back to Exploratory Data Analysis](https://jrubin719.github.io/Final-Project/EDA)
+
+[Continue to Results →](https://jrubin719.github.io/Final-Project/PredictiveModels)
+:::
