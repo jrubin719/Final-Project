@@ -602,4 +602,6 @@ precincts_final <- model_data |>
   st_as_sf()
 ```
 
+::: {style="text-align:left;"}
 [← Back to Overview](https://jrubin719.github.io/Final-Project/){.back-btn}
+:::
