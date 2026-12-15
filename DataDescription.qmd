@@ -577,7 +577,7 @@ not_matched <- model_data_id |> filter(is.na(prev_turnout)) |> select(-starts_wi
 
 ### Step 4: Merge the remaining unmatched precincts by name and finalize the dataset
 
-For unmatched precincts, we retry the lag with the standardized name, locality, and year. Precincts that match by neither ID nor name (for example, brand-new or renumbered precincts) are dropped from our final dataset. Observations for 2015 are dropped because there is no 2014 data to supply their previous-year values. We also calculate the relative turnout of the previous year to help normalize turnout on an annual basis. We discuss the need for this specification in the models section.
+For unmatched precincts, we retry the lag with the standardized name, locality, and year. Precincts that match by neither ID nor name (for example, brand-new or renumbered precincts) are dropped from our final dataset. Observations for 2015 are dropped because there is no 2014 data to supply their previous-year values. We also calculate the relative turnout of the previous year to help normalize turnout on an annual basis. We discuss the need for this specification in the predictive models section.
 
 ```{r}
 model_data_name <- not_matched |>
