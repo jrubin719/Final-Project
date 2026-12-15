@@ -106,27 +106,18 @@ precincts_final <- left_join(x = precincts_cleaned,
                              y = demographics,
                              by = c("PRECINCT_I","YEAR"))
 
-st_write(precincts_final, "Data/precinct_data_for_model.shp", append = FALSE)
+# drop geometry
+all_data <- precincts_final |> st_drop_geometry()
 
-# CODE ADDED BY JUSTIN ------------------------
-
-# pull shape file data in
-all_data <- read_sf("Data/precinct_data_for_model.shp")
-
-# transform into model data
+# create un-lagged data
 unlagged_model_data <- all_data |>
-  st_drop_geometry() |>
   mutate(
-    # standardize names by lower-casing names and removing any other characters except for letters and numbers
     PRECINCT = str_remove_all(str_to_lower(PRECINCT), "[^a-z0-9]"),
-    # outcome
     turnout = pmax(presdnt,senate,governr,ltgvrnr,attrnyg,statsnt,delegat, na.rm = TRUE),
-    # calculating race variables as a percentage of population
-    prc_wht = pp_wht_ / pop_est,
-    prc_blc = pp_blc_ / pop_est,
-    prc_sn_s = pp_sn_s / pop_est,
-    prc_hsp = pp_hsp_ / pop_est,
-    # election type categorical (so we only count the "most important" type of election each year)
+    prc_white = pop_white_est / pop_est,
+    prc_black = pop_black_est / pop_est,
+    prc_asian = pop_asian_est / pop_est,
+    prc_hispanic = pop_hispanic_est / pop_est,
     election_type = case_when(
       prsdnty == 1 ~ "President",
       gvrnryr == 1 ~ "Governor",
@@ -134,18 +125,13 @@ unlagged_model_data <- all_data |>
       sttsnty == 1 ~ "Legislative Only",
       TRUE ~ NA
     ),
-    # percentage of households that don't own a car
-    prc_hh_no_car = n_cr_st / hh_est,
-    # population density
     density = pop_est / (PRECINCT_A / 1000000),
-    # keys used for lagging
     idyear = paste(PRECINCT_I,YEAR, sep = "_"),
     nameyear = paste(PRECINCT,LOCALIT,YEAR, sep = "_"),
     idyear_plus_one = paste(PRECINCT_I,YEAR + 1, sep = "_"),
     nameyear_plus_one = paste(PRECINCT,LOCALIT,YEAR + 1, sep = "_")
   ) |>
-  rename(mail_excuse = ml_xcs_, early = erly___, prc_ba = pct_bc_, med_hh_inc = md_hh__, med_age = md_g_st) |>
-  select(PRECINCT_I,PRECINCT,LOCALIT,YEAR,turnout,election_type,PRECINCT_A,density,pop_est,hh_est,prc_wht,prc_blc,prc_sn_s,prc_hsp,mail_excuse,early,prc_ba,med_hh_inc,med_age,prc_hh_no_car,pct_hh_,idyear,nameyear,idyear_plus_one,nameyear_plus_one)
+  select(PRECINCT_I,PRECINCT,LOCALIT,YEAR,turnout,election_type,PRECINCT_A,density,pop_est,hh_est,prc_white,prc_black,prc_asian,prc_hispanic,mail_excuse_req,early_voting_excuse_req,pct_bach_plus,med_hh_inc_est,med_age_est,pct_hh_car,idyear,nameyear,idyear_plus_one,nameyear_plus_one)
 
 # now we have to lag variables so that it fits how we would use implementation data
 
@@ -156,25 +142,24 @@ data_to_lag <- unlagged_model_data |>
          prev_election_type = election_type,
          prev_pop_est = pop_est,
          prev_hh_est = hh_est,
-         prev_prc_wht = prc_wht,
-         prev_prc_blc = prc_blc,
-         prev_prc_sn_s = prc_sn_s,
-         prev_prc_hsp = prc_hsp,
-         prev_prc_ba = prc_ba,
-         prev_med_hh_inc = med_hh_inc,
-         prev_prc_hh_no_car = prc_hh_no_car,
-         prev_pct_hh_ = pct_hh_,
-         prev_med_age = med_age,
+         prev_prc_white = prc_white,
+         prev_prc_black = prc_black,
+         prev_prc_asian = prc_asian,
+         prev_prc_hispanic = prc_hispanic,
+         prev_pct_bach_plus = pct_bach_plus,
+         prev_med_hh_inc_est = med_hh_inc_est,
+         prev_pct_hh_car = pct_hh_car,
+         prev_med_age_est = med_age_est,
          prev_density = density
   )
 
 # get rid of variables that we would not have for the year of any given prediction
 unlagged_model_data <- unlagged_model_data |>
-  select(idyear,nameyear,PRECINCT_I,PRECINCT,LOCALIT,YEAR,turnout,election_type,PRECINCT_A,mail_excuse,early)
+  select(idyear,nameyear,PRECINCT_I,PRECINCT,LOCALIT,YEAR,turnout,election_type,PRECINCT_A,mail_excuse_req,early_voting_excuse_req)
 
 # combining using the keys
 model_data_id <- unlagged_model_data |>
-  left_join(data_to_lag, by = c("idyear" = "idyear_plus_one")) |>
+  left_join(data_to_lag, by = c("idyear" = "idyear_plus_one"),) |>
   select(-nameyear_plus_one)
 
 id_matched <- model_data_id |> filter(!is.na(prev_turnout))
@@ -186,10 +171,21 @@ model_data_name <- not_matched |>
   left_join(data_to_lag, by = c("nameyear" = "nameyear_plus_one")) |>
   select(-idyear_plus_one)
 
-# filter ones that matched, drop the rest (because they don't have a match that we can lag, which is a limitation)
 name_matched <- model_data_name |> filter(!is.na(prev_turnout))
 
-# combine different match types
-model_data <- bind_rows(id_matched, name_matched) |> filter(YEAR >= 2016)
+model_data <- bind_rows(id_matched, name_matched) |> 
+  filter(YEAR >= 2016) |>
+  group_by(YEAR) |>
+  mutate(
+    prev_relative_turnout = prev_turnout / mean(prev_turnout)
+  ) |>
+  ungroup()
 
+# join back geometry
+precincts_final <- model_data |> 
+  left_join(precincts_final |> select(PRECINCT_I,YEAR,geometry), by = c("PRECINCT_I","YEAR")) |>
+  st_as_sf()
 
+# export
+st_write(precincts_final, "Data/precinct_data_for_model.shp", append = FALSE)
+write.csv(model_data, "Data/precinct_data_for_model.csv", row.names = FALSE)
