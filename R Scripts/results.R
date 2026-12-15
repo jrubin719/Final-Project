@@ -1,4 +1,4 @@
-#install.packages(c("tidyverse","tidymodels","glmnet"))
+#install.packages(c("tidyverse","tidymodels","glmnet","sf"))
 
 library(tidyverse)
 library(tidymodels)
