@@ -39,7 +39,23 @@ This project is Justin and Josh's submission for the Final Data Science Project 
 * **2021 Predictions versus Actual**: https://jham00.shinyapps.io/VA_2021_Pred_vs_Actual/
 
 ## 3. Data
-Data instructions.
+The data used in this analysis is not on GitHub because of file size and privacy 
+reasons. To obtain the data for this analysis, go to the following sources and 
+save them in subfolders to this directory as instructed below:
+
+* **VEST Precinct Data**: Download the following zip files from the VEST data repository on the [Harvard Dataverse](https://dataverse.harvard.edu/dataverse/electionscience) to a subfolder 'Data/precincts':
+- va_2015_statehouse.zip
+- va_2015_statesenate.zip
+- va_2016.zip
+- va_2017_statehouse.zip
+- va_2017.zip
+- va_2018.zip
+- va_2019_statehouse.zip
+- va_2019_statesenate.zip
+- va_2020.zip
+- va_2021.zip
+
+* **Policy_Survey_Time_Series_2008_2024_Appended_Labels.xlsx**: Download the time-series of state election policies from the [Election Administration and Voting Survey](https://www.eac.gov/sites/default/files/2026-09/EAVS_Time_Series_2004_2024_Appended_Labels.xlsx) site. Save it to the subfolder 'Data'.
 
 ## 4. Requirements
 Packages that must be installed to run all scripts.
