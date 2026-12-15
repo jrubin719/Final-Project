@@ -11,6 +11,12 @@ editor_options:
   chunk_output_type: console
 ---
 
+::: {style="display:flex; justify-content:space-between;"}
+[← Back to Overview](https://jrubin719.github.io/Final-Project/)
+
+[Continue to Exploratory Data Analysis →](https://jrubin719.github.io/Final-Project/EDA)
+:::
+
 ## Voting and Election Science Team (VEST) Data
 
 Our outcome data comes from the **Voting and Election Science Team (VEST)**, based primarily at the University of Florida's Election Lab. [VEST](https://election.lab.ufl.edu/precinct-data/) produces "the only source of nationwide precinct boundary data enhanced with precinct election results for recent United States elections." The primary purpose of VEST data is redistricting where is has been used to determine the potential electoral results of different maps by redistricting commissions and judges. News organizations and election progrnosticators have also used them for election reporting and visualization. Datasets are available by year and state through the [Harvard Dataverse](https://dataverse.harvard.edu/dataverse/electionscience). VEST data is free for public-use through 2021, data for 2022 through 2024 is available for paid subscribers.

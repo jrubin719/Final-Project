@@ -12,6 +12,10 @@ editor_options:
   chunk_output_type: console
 ---
 
+::: {.text-end}
+[Continue to Data Collection, Cleaning, and Transformation →](https://jrubin719.github.io/Final-Project/DataDescription){.fwd-btn}
+:::
+
 ## The Policy Problem
 
 Every election cycle, county election administrators and precinct captains must decide how many poll workers, check-in stations, voting machines or ballot-marking devices, paper ballots, and parking or queuing spaces each precinct will need on election day. Those decisions are sometimes made with limited early voting turnout or, even, *before* a single vote is cast. 
