@@ -39,7 +39,7 @@ ui <- fluidPage(
   sidebarLayout(
     sidebarPanel(
       width = 3,
-      helpText("Red = overestimated, blue = underestimated.")
+      helpText("Red = overestimated, blue = underestimated. Data from ACS, Policy Survey, and VEST.")
     ),
     mainPanel(
       width = 9,
