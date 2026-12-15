@@ -4,6 +4,7 @@ author: "Josh Rubin and Justin Hamilton"
 format:
   html:
    embed-resources: true
+   code-fold: true
 execute: 
   eval: false
 editor: source
