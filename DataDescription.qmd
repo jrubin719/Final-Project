@@ -308,7 +308,7 @@ write_sf(acsdata, "Data/acs_tract_data.shp", append = FALSE)
 
 ## Election Policy Data
 
-We also capture changes in election administration through the **American National Election Studies** surveys which ask state election administrators regarding different rules about elections in their state including the prescence of early voting and no-excuse mail voting.
+We also capture changes in election administration through the **US Election Assistance Commission's Election Administration and Voting Surveys** which ask state election administrators regarding different rules about elections in their state including the presence of early voting and no-excuse mail voting.
 
 ```{r}
 policysurvey <- read_excel("Data/Policy_Survey_Time_Series_2008_2024_Appended_Labels.xlsx")
