@@ -602,6 +602,8 @@ precincts_final <- model_data |>
   st_as_sf()
 ```
 
-::: {style="text-align:left;"}
-[← Back to Overview](https://jrubin719.github.io/Final-Project/){.back-btn}
+::: {style="display:flex; justify-content:space-between;"}
+[← Back to Overview](https://jrubin719.github.io/Final-Project/)
+
+[Continue to Exploratory Data Analysis →](https://jrubin719.github.io/Final-Project/EDA)
 :::
