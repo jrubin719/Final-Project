@@ -1,0 +1,16 @@
+---
+title: "Exploratory Data Analysis"
+author: "Josh Rubin and Justin Hamilton"
+format:
+  html:
+   embed-resources: true
+execute: 
+  warning: false
+editor: source
+editor_options: 
+  chunk_output_type: console
+---
+
+::: {style="text-align:left;"}
+[← Back to Data Collection, Cleaning, and Transformation](https://jrubin719.github.io/Final-Project/DataDescription){.back-btn}
+:::
