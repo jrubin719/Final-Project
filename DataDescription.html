@@ -2755,7 +2755,15 @@ vertical-align: -.125em;
 <h2 class="anchored" data-anchor-id="transform-into-model-data">Transform into Model Data</h2>
 <section id="step-1-create-the-outcome-and-predictor-variables" class="level3">
 <h3 class="anchored" data-anchor-id="step-1-create-the-outcome-and-predictor-variables">Step 1: Create the outcome and predictor variables</h3>
-<p>To prepare the data for the model we: 1. Standardize precinct names by lower-casing them and removing every character except letters and numbers 2. Calculate the outcome as the highest vote total among the races that <em>were</em> on the ballot. 4. Convert the estimated population by race and ethnicity into shares of the precinct population. 5. Collapse the four election-year indicators into one categorical variable so we only count the “most important” type of election each year. 6. Calculate the share of households without a car and population density in people per square kilometer. 7. Create a key combining the precinct ID and year and a second key from the standardized name, locality, and year which is used as a backup when IDs don’t match. The same keys with one year added are created for lagging.</p>
+<p>To prepare the data for the model we:</p>
+<ol type="1">
+<li>Standardize precinct names by lower-casing them and removing every character except letters and numbers</li>
+<li>Calculate the outcome as the highest vote total among the races that <em>were</em> on the ballot.</li>
+<li>Convert the estimated population by race and ethnicity into shares of the precinct population.</li>
+<li>Collapse the four election-year indicators into one categorical variable so we only count the “most important” type of election each year.</li>
+<li>Calculate the share of households without a car and population density in people per square kilometer.</li>
+<li>Create a key combining the precinct ID and year and a second key from the standardized name, locality, and year which is used as a backup when IDs don’t match. The same keys with one year added are created for lagging.</li>
+</ol>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>

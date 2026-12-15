@@ -503,6 +503,7 @@ precincts_final <- left_join(x = precincts_cleaned,
 ### Step 1: Create the outcome and predictor variables
 
 To prepare the data for the model we:
+
 1. Standardize precinct names by lower-casing them and removing every character except letters and numbers 
 2. Calculate the outcome as the highest vote total among the races that *were* on the ballot. 
 4. Convert the estimated population by race and ethnicity into shares of the precinct population. 
