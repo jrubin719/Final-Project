@@ -46,6 +46,6 @@ Because errors are not spread evenly, the costs of a poor forecast tend to fall 
 
 We set out to build a precinct-level turnout prediction model using the techniques we learned in this class. For this project, we use Virginia voting results at the precinct level. We use Virginia, only, for a couple reasons. First, Virginia votes every year making data plentiful. Second, merging precincts with census tracts to calculate demographic characteristics for every US State is a computationally, intensive process.
 
-::: {style="text-align:right;"}
+::: {.text-end}
 [Continue to Data Collection, Cleaning, and Transformation →](https://jrubin719.github.io/Final-Project/DataDescription){.fwd-btn}
 :::
