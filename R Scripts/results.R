@@ -44,13 +44,58 @@ pred |> mae(truth = turnout, estimate = .pred)
 model_data |>
   group_by(YEAR) |>
   summarize(
-    min = min(turnout, na.rm = TRUE),
-    qrt1 = quantile(turnout, 0.25, na.rm = TRUE),
-    median = median(turnout, na.rm = TRUE),
-    mean = mean(turnout, na.rm = TRUE),
-    qrt3 = quantile(turnout, 0.75, na.rm = TRUE),
-    max = max(turnout, na.rm = TRUE)
+    min = min(turnout),
+    qrt1 = quantile(turnout, 0.25),
+    median = median(turnout),
+    mean = mean(turnout),
+    qrt3 = quantile(turnout, 0.75),
+    max = max(turnout)
   )
+
+# creates columns for errors
+
+pred <- pred |>
+  mutate(
+    error = .pred - turnout,
+    pct_error = error / turnout,
+    over_pred = if_else(error > 0, "Over-predicted", "Under-predicted")
+  )
+
+pred |> count(over_pred)
+
+# chart predicted versus actual values
+
+pred |>
+  ggplot(aes(x = turnout, y = .pred)) +
+  geom_abline(linetype = "dashed", color = "grey50") +
+  geom_point(alpha = 0.3) +
+  labs(
+    x = "Actual 2021 turnout",
+    y = "Predicted 2021 turnout",
+    title = "Actual versus Predicted turnout") +
+  theme_minimal()
+
+# chart predictions versus percentage white
+
+pred |>
+  ggplot(aes(x = prev_prc_white, y = .pred, color = over_pred)) +
+  geom_point(alpha = 0.3) +
+  labs(
+    x = "Prev Year Proportion White", 
+    y = "Predicted 2021 turnout",
+    title = "Proportion of Population White by Prediction Error"
+  ) +
+  theme_minimal()
+
+pred |>
+  ggplot(aes(x = prev_prc_white, y = error, color = over_pred)) +
+  geom_point(alpha = 0.3) +
+  labs(
+    x = "Prev Year Proportion White", 
+    y = "Error of Predicted 2021 turnout",
+    title = "Proportion of Population White by Prediction Error"
+  ) +
+  theme_minimal()
 
 # mapping precincts based on error in turnout
 

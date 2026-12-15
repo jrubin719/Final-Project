@@ -13,7 +13,7 @@ editor_options:
 ::: {style="display:flex; justify-content:space-between;"}
 [← Back to Exploratory Data Analysis](https://jrubin719.github.io/Final-Project/EDA)
 
-[Continue to Results →](https://jrubin719.github.io/Final-Project/PredictiveModels)
+[Continue to Results →](https://jrubin719.github.io/Final-Project/ResultsAndDiscussion)
 :::
 
 ## Overview of Modeling
@@ -394,5 +394,5 @@ We apply this to test data in the next section.
 ::: {style="display:flex; justify-content:space-between;"}
 [← Back to Exploratory Data Analysis](https://jrubin719.github.io/Final-Project/EDA)
 
-[Continue to Results →](https://jrubin719.github.io/Final-Project/PredictiveModels)
+[Continue to Results →](https://jrubin719.github.io/Final-Project/ResultsAndDiscussion)
 :::

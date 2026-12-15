@@ -1,0 +1,174 @@
+---
+title: "Results and Discussion"
+author: Justin Hamilton and Josh Rubin
+format:
+  html:
+   embed-resources: true
+execute: 
+  warnings: false
+editor: source
+editor_options: 
+  chunk_output_type: console
+---
+
+::: {style="display:flex; justify-content:space-between;"}
+[← Back to Predictive Models](https://jrubin719.github.io/Final-Project/PredictiveModels)
+
+:::
+
+```{r}
+#| include: false
+library(tidyverse)
+library(tidymodels)
+library(glmnet)
+library(sf)
+```
+
+## Modeling Test Data
+
+We use the elastic net model with the first training scheme (Model 1) for the reasons specified on the page before. As planned, for the test we use Virginia's 2021 election results. We finalize the fit of the model, training it all all data from 2016-2020, then generate predictions for 2021 and measure the error.
+
+```{r}
+#| code-fold: true
+
+# load data in
+model_data <- read_csv("Data/precinct_data_for_model.csv", show_col_types = FALSE, progress = FALSE)
+
+# remove unneeded columns and factor election types so it doesn't error when running models
+# also add off year indicator
+model_data <- model_data |> 
+  select(-c(idyear,nameyear,early_voting_excuse_req,mail_excuse_req,prev_election_type)) |>
+  mutate(
+    election_type = factor(election_type, levels = c("President","Governor","Senate Midterm","Legislative Only")),
+    off_year = if_else(YEAR %in% c(2017,2019,2021),1,0)
+  ) |>
+  filter(turnout > 0)
+
+# set seed so it's reproducible
+set.seed(12340000)
+
+# split the data
+train <- model_data |> filter(YEAR < 2021)
+test <- model_data |> filter(YEAR == 2021)
+
+# get the workflow from saved file
+final_wf <- readRDS("Data/elastic_net_final_wf.rds")
+
+# get a final fit based on all the training data
+final_fit <- final_wf |> fit(train)
+
+# get predictions on test data (2021)
+pred <- bind_cols(test, predict(final_fit, test))
+
+```
+
+## Final Model Results
+
+We calculate the MAE, RMSE, and proportion of results over/under predicted to evaluate our final model.
+
+```{r}
+#| code-fold: true
+
+pred |> rmse(truth = turnout, estimate = .pred)
+pred |> mae(truth = turnout, estimate = .pred)
+
+# creates columns for errors
+pred <- pred |>
+  mutate(
+    error = .pred - turnout,
+    pct_error = error / turnout,
+    over_pred = if_else(error > 0, "Over-predicted", "Under-predicted")
+  )
+
+pred |> count(over_pred)
+
+```
+
+Our RMSE and MAE metrics are noticeably smaller than all of our models estimated before. Within the testing data, RMSE is 350 while MAE is 261. About 72% of our predictions aim too low compared to actual turnout.
+
+## Discussion
+
+Based on our analysis of our test results and the model, we would likely not recommend the model's use for predicting turnout for the purposes of precinct preparedness. The model, in our view, is only able to provide estimates that are "probably" within a few hundred votes of the true value, and is not something to be relied upon. We come to this decision for a few reasons outlined below.
+
+The primary reason is that the errors and their distribution don't support reliable estimating. Below is a table of the the distribution of turnout across years. It shows that most precincts in most election cycles sit between 550 and 1800 votes, with noticeable jumps in Presidential elections. 
+
+```{r}
+#| code-fold: true
+
+# looking at yearly turnout values
+model_data |>
+  group_by(YEAR) |>
+  summarize(
+    min = min(turnout),
+    qrt1 = quantile(turnout, 0.25),
+    median = median(turnout),
+    mean = mean(turnout),
+    qrt3 = quantile(turnout, 0.75),
+    max = max(turnout)
+  )
+
+```
+
+This means that even errors of a couple hundred could be relatively consequential (a county predicting a turnout of 600 with just a 200 vote error increases turnout by 33% compared to expected). This is particularly concerning because the model tends to under-predict, at least for 2021. The distribution of errors for 2021 is shown below. It shows that 25% of precincts in 2021 had *at least* an error of -312.89 and a fair amount of these misses are closer to -500. Under-predicting turnout by that amount in precincts that normally experience only 700-1800 votes could result in a severe lack of resources.
+
+```{r}
+#| code-fold: true
+
+summary(pred$error)
+hist(pred$error)
+```
+
+We can demonstrate the under-prediction problem even further with the graph below. These prediction errors get larger as turnout does, meaning that precincts of all levels would potentially be under-predicted proportionally to their their normal turnout.
+
+```{r}
+#| code-fold: true
+
+# chart predicted versus actual values
+pred |>
+  ggplot(aes(x = turnout, y = .pred)) +
+  geom_abline(linetype = "dashed", color = "grey") +
+  geom_point(alpha = 0.3) +
+  labs(
+    x = "Actual 2021 turnout",
+    y = "Predicted 2021 turnout",
+    title = "Actual versus Predicted turnout") +
+  theme_minimal()
+```
+
+However, the concern with this model goes beyond the 2021 testing data and errors. The assessment of this model does not include but the one election type associated with 2021. While the model was trained on at elections from 5 years, the errors, even if acceptable for 2021, may change when predicting other years the model was not trained on. Election turnouts varies greatly by year and has a lot of "noise" that can hamper estimates. Even if there are patterns that exist with election cycles and types, our model does not have enough years of training data to necessarily learn these patterns. This is especially true for non-Presidential years, since the training data only include one of each. This also limited our ability to do resampling when training our model. Due to constraints related to resampling, we had to use on/off year indicators rather than election types, which may inhibit the ability of our model to accurately differentiate between elections like Presidential and Midterm or Governor and Legislative Only.
+
+Furthermore, the data we used for training is somewhat outdated by now. 2020 changed how elections work, but elections have changed even since 2022. We only get a tiny sliver of these patterns in the 2020 data the model was trained on. It is very plausible that the variables included in our model would not produce the same effects today as they did almost a decade ago. Thus, we conclude that the model is probably not sufficiently accurate to be relied upon by precincts to allocate resources.
+
+In an attempt to diagnose the problem, we came across something interesting with regard to precinct demographics. A pattern in predictions for 2021 showed up for relatively white precincts that did not show up with any other race demographic. Relatively white precincts were much more likely to be under-predicted than relatively non-white precincts. This may have to do with certain election dynamics in this particular election, but it was interesting to notice and potentially worth more investigating.
+
+```{r}
+#| code-fold: true
+
+# chart predictions versus percentage white
+pred |>
+  ggplot(aes(x = prev_prc_white, y = .pred, color = over_pred)) +
+  geom_point(alpha = 0.3) +
+  labs(
+    x = "Prev Year Proportion White", 
+    y = "Predicted 2021 turnout",
+    title = "Proportion of Population White by Predictions"
+  ) +
+  theme_minimal()
+
+pred |>
+  ggplot(aes(x = prev_prc_white, y = error, color = over_pred)) +
+  geom_point(alpha = 0.3) +
+  labs(
+    x = "Prev Year Proportion White", 
+    y = "Error of Predicted 2021 turnout",
+    title = "Proportion of Population White by Prediction Error"
+  ) +
+  theme_minimal()
+```
+
+To help explore our predictions and errors, we also created an R Shiny Dashboard to display the information visually on a map. The dashboard can be found at this [link](https://jham00.shinyapps.io/VA_2021_Pred_vs_Actual/) (the map may take up to a minute to load).
+
+::: {style="display:flex; justify-content:space-between;"}
+[← Back to Predictive Models](https://jrubin719.github.io/Final-Project/PredictiveModels)
+
+:::
