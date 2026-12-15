@@ -5,87 +5,383 @@ format:
   html:
    embed-resources: true
 execute: 
-  warning: false
+  eval: false
 editor: source
 editor_options: 
   chunk_output_type: console
 ---
 
-```{r}
-#| include: false
+## Overview of Modeling
 
-library(tidyverse)
-library(tidymodels)
-library(glmnet)
-```
+We use 2 different model types and 2 different training schemes to predict election turnout numbers for individual precincts, resulting in 4 total models estimated. We tune hyper-parameters for both elastic net regression and random forests and choose the best model to run on our test data based on root mean squared error. We make decisions based on the purpose of this project: to be able to predict *future* turnout values from information we know currently. This section details the rationale for such an approach, the model building process, and the specifications of the best model for each type.
 
-## Splitting data and setting up folds
+## Data Split and Folding
+
+We split the data into testing and training data and use two methods for training. A seed is set so our results can be reproduced.
+
+### Data split
+
+Our data is split into training and testing data by year, with our training data covering 2016-2020 and our testing data covering only 2021. We use this approach because it mimics the circumstances of our implementation data. The purpose of the model is to predict future precinct turnout numbers, which means that we are making predictions based off the data of today. Using 2021 for testing, not allowing our model to train on it at all, means that our final fit of the test data will give us a better out-of-sample error estimate that will mimic predicting an election that hasn't even happened yet.
 
 ```{r}
 #| code-fold: true
-#| code_summary: "Splitting Data and Resampling"
 
 # remove unneeded columns and factor election types so it doesn't error when running models
+# also add off year indicator
 model_data <- model_data |> 
-  select(-c(idyear,nameyear,early,mail_excuse,prev_election_type)) |>
+  select(-c(idyear,nameyear,early_voting_excuse_req,mail_excuse_req,prev_election_type)) |>
   mutate(
-    election_type = factor(election_type, levels = c("President","Governor","Senate Midterm","Legislative Only"))
-  )
+    election_type = factor(election_type, levels = c("President","Governor","Senate Midterm","Legislative Only")),
+    off_year = if_else(YEAR %in% c(2017,2019,2021),1,0)
+  ) |>
+  filter(turnout > 0)
+
+# set seed so it's reproducible
+set.seed(12340000)
 
 # split the data
 train <- model_data |> filter(YEAR < 2021)
 test <- model_data |> filter(YEAR == 2021)
-
-# manually create re-sampling folds
-splits <- map(2018:2020, function(y) {
-  make_splits(list(
-    analysis = which(train$YEAR <  y),
-    assessment = which(train$YEAR == y)),
-    data = train)
-})
-folds <- manual_rset(splits, ids = paste0("Score_", 2018:2020))
-
-# set the recipe up
-model_rec <- recipe(formula = turnout ~ ., data = train) |>
-  update_role(PRECINCT_I,PRECINCT, LOCALIT, YEAR, new_role = "ids") |>
-  step_impute_median(prev_med_hh_inc) |>
-  step_dummy(all_nominal_predictors()) |>
-  step_interact(terms = ~ prev_turnout:starts_with("election_type_")) |>
-  step_zv(all_predictors()) |>
-  step_normalize(all_numeric_predictors())
-
 ```
 
-## Elastic Net Model
+### Data folds and resampling
+
+This proves to be one of the more difficult parts of our analysis. Our training dataset, which only covers elections from 2016-2020, provides us with limited options for resampling. Normally, we could use cross-validation for generating folds. However, doing so with our time-restricted data would produce leakage because data "from the future" would be used to predict past election turnout. For instance, 2019 data may be used to predict turnout in 2017, which could not occur with real implementation data. This would cause a vast underestimation of our model errors.
+
+Any resampling must be done by restricting it to data that is available at the time of prediction. Thus, 2019 turnout should only be predicted with data from 2016-2018. This also presents a problem. Due to our limited dataset, the years 2016-2020 only contain 1 of each type of Virginia election (except for Presidential, 2). This becomes an issue when estimating any year aside from 2020 because the model is trying to predict turnout for an election type is has never "seen" before. 2019 is a state legislator only election, but that only occurs every four years, as is the same for the other types.
+
+We attempt to mitigate this in two ways. First, we calculate a "previous year relative turnout" variable to capture the relative performance of one precinct compared to the others. This smooths out the "jumps" of turnout from election year to election year by giving the model a ratio of the precincts turnout in the previous election compared to the rest of the state. If the ratio is 1.3, the precinct had about 30% more voters turnout than the typical one. Second, instead of using each election type, we create an on/off year indicator to capture whether the election was a "big" one (Presidential or Midterm). This allows us to create three folds in the data since, starting in 2018, we would have at least one of each for the model to base its predictions off of (see table below). However, the cost of doing so is that we lose precision since turnout can vary a lot between, for instance, a midterm and a presidential election.
+
+As a second training approach, we estimate models without resampling where the model is assessed on 2020 data only. This solves the problem described above regarding election types, so we don't have to use the on/off year indicator. However, it creates another issue: the model is then only assessed on one year, a Presidential election, rather than on multiple years. Thus, our model might be tuned specifically for predicting Presidential elections, causing problems when estimating other years. 
+
+Nonetheless, we take both approaches to see if we can identify any worthwhile trade-offs. Below is a table showing the training folds our model uses.
+
+| Fold                | Analysis.           | Assessment |
+|---------------------|---------------------|------------|
+| Set 1 · Fold 1      | 2016–2017           | 2018       |
+| Set 1 · Fold 2      | 2016–2018           | 2019       |
+| Set 1 · Fold 3      | 2016–2019           | 2020       |
+| Set 2 · Single fold | 2016–2019           | 2020       |
 
 ```{r}
 #| code-fold: true
-#| code_summary: "Elastic Net Regression Specifications"
 
+# training set 1
+# trained on all years before prediction year, assessed on 2018, 2019, and 2020 via three folds
+# can only use on/off year election types
+
+# manually create three resampling folds
+fold_2018 <- make_splits(
+  list(
+    analysis = which(train$YEAR %in% 2016:2017),
+    assessment = which(train$YEAR == 2018)),
+  data = train
+)
+fold_2019 <- make_splits(
+  list(
+    analysis = which(train$YEAR %in% 2016:2018),
+    assessment = which(train$YEAR == 2019)),
+  data = train
+)
+fold_2020 <- make_splits(
+  list(
+    analysis = which(train$YEAR %in% 2016:2019),
+    assessment = which(train$YEAR == 2020)),
+  data = train
+)
+
+folds_on_off <- manual_rset(
+  splits = list(fold_2018, fold_2019, fold_2020),
+  ids = c("Assess_2018", "Assess_2019", "Assess_2020")
+)
+
+# training set 2
+# trained on 2016-2019, assessed on 2020 only (no resampling)
+# uses all four election types
+
+folds_elec_type <- manual_rset(list(fold_2020), ids = "Assess_2020")
+```
+
+## Estimating and tuning the models
+
+We estimate using two different model types, which share a similar recipe.
+
+### The recipe
+
+We take a few steps to transform our data for modeling. The two types of models share a recipe except in one respect. The second setup uses all 4 election types because it's only assessing 2020, while the first setup uses on/off year indicators for the reasons described above. Both recipes dummy all categorical predictors and normalize the numeric ones. We also impute the median for the previous year's median household income because 26 values are missing from our dataset (small %). Finally, we interact previous turnout and relative previous turnout with the on/off year or election type variable because the prediction power of last year's turnout largely rests on what type of election this year is.
+
+```{r}
+#| code-fold: true
+
+# set the recipes up
+# see page for explanations
+on_off_model_rec <- recipe(formula = turnout ~ ., data = train) |>
+  update_role(PRECINCT_I,PRECINCT, LOCALIT, YEAR, new_role = "ids") |>
+  step_rm(election_type) |>
+  step_impute_median(prev_med_hh_inc_est) |>
+  step_dummy(all_nominal_predictors()) |>
+  step_interact(terms = ~ prev_turnout:off_year + prev_relative_turnout:off_year) |>
+  step_normalize(all_numeric_predictors())
+
+elec_type_model_rec <- recipe(formula = turnout ~ ., data = train) |>
+  update_role(PRECINCT_I,PRECINCT, LOCALIT, YEAR, new_role = "ids") |>
+  step_rm(off_year) |>
+  step_impute_median(prev_med_hh_inc_est) |>
+  step_dummy(all_nominal_predictors()) |>
+  step_interact(terms = ~ prev_turnout:starts_with("election_type_") + prev_relative_turnout:starts_with("election_type_")) |>
+  step_normalize(all_numeric_predictors())
+```
+
+### Elastic net
+
+We tune both the penalty and mixture for elastic net regressions. We use levels = 10, which means that our first training set has 300 models run and 100 to choose from, while the second training set has 100 models to run and choose from.
+
+```{r}
+#| code-fold: true
+
+# set up model
 enet_mod <- linear_reg(penalty = tune(), mixture = tune()) |>
   set_mode(mode = "regression") |>
   set_engine(engine = "glmnet")
 
+# set up grid
 enet_grid <- grid_regular(
   penalty(range = c(-3, 3)),
   mixture(range = c(0, 1)),
   levels = 10
 )
+```
 
-enet_wf <- workflow() |>
-  add_recipe(recipe = model_rec) |>
+**Model 1** - first training set, elastic net
+
+The penalty for the best model was 46.4 while the mixture was .333, leaning more toward ridge regression. 
+
+| Penalty | Mixture | RMSE | RMSE Std. error | MAE | MAE Std. error |
+|---------|---------|------|-----------------|-----|----------------|
+| 46.4    | 0.333   | 427  | 88.4            | 320 | 60.3           |
+
+Unsurprisingly, the model performed worst on the 2020 fold, which was influenced a lot by COVID.
+
+| Fold        | RMSE | MAE |
+|-------------|------|-----|
+| Assess 2018 | 331  | 285 |
+| Assess 2019 | 347  | 237 |
+| Assess 2020 | 604  | 438 |
+
+
+```{r}
+#| code-fold: true
+
+# set up workflow for first training set
+enet_wf_one <- workflow() |>
+  add_recipe(recipe = on_off_model_rec) |>
   add_model(spec = enet_mod)
 
-enet_res <- enet_wf |>
+# run the model on the first training set
+enet_res_one <- enet_wf_one |>
   tune_grid(
-    resamples = folds,
+    resamples = folds_on_off,
     grid = enet_grid,
     metrics = metric_set(rmse,mae)
   )
 
 # check metrics
+show_best(enet_res_one, metric = "rmse")
 
-enet_res |> collect_metrics()
-enet_res |> autoplot()
+best_tuning_one <- enet_res_one |> select_best(metric = "rmse")
 
+best_enet_res_one_folds <- enet_res_one |> 
+  collect_metrics(summarize = FALSE) |> 
+  filter(
+    penalty == best_tuning_one$penalty, 
+    mixture == best_tuning_one$mixture
+  )
+
+best_enet_res_one <- enet_res_one |> 
+  collect_metrics() |> 
+  filter(
+    penalty == best_tuning_one$penalty, 
+    mixture == best_tuning_one$mixture
+  )
 ```
+
+**Model 2** - second training set, elastic net
+
+The penalty for the best model was 0.001 while the mixture was .889, leaning more toward lasso regression. However, with a penalty that small, the model is essentially a normal linear regression. It does perform better compared to the 2020 fold of Model 1, but that could be due to the fact that Model 2 is tuned specifically to 2020 and Model 1 is not.
+
+| Penalty | Mixture | RMSE | MAE |
+|---------|---------|------|-----|
+| 0.001   | 0.889   | 522  | 374 |
+
+```{r}
+#| code-fold: true
+
+# set up workflow for second training set
+enet_wf_two <- workflow() |>
+  add_recipe(recipe = elec_type_model_rec) |>
+  add_model(spec = enet_mod)
+
+# run the model on the second training set (1 fold)
+enet_res_two <- enet_wf_two |>
+  tune_grid(
+    resamples = folds_elec_type,
+    grid = enet_grid,
+    metrics = metric_set(rmse,mae)
+  )
+
+# check metrics
+show_best(enet_res_two, metric = "rmse")
+
+best_tuning_two <- enet_res_two |> select_best(metric = "rmse")
+
+best_enet_res_two <- enet_res_two |> 
+  collect_metrics() |> 
+  filter(
+    penalty == best_tuning_two$penalty, 
+    mixture == best_tuning_two$mixture
+  )
+```
+
+### Random forests
+
+We tune both minimum node size and predictors sampled for these models. We do not tune trees because it vastly increases the number of models ran, increasing compute time (this takes a while as is), and it doesn't seem to affect much after 200+ trees are specified. With 4 levels, our first training set generates 48 models, with 16 to choose from and the second generates 16 models, choosing from all of them.
+
+```{r}
+#| code-fold: true
+
+# set grid
+rf_grid <- grid_regular(
+  mtry(range = c(2, 17)),
+  min_n(range = c(2, 80)),
+  levels = 4
+)
+
+# set model
+# choosing not to tune tree due to number of models it would have to run
+# and after testing, it seems that differing amounts of trees do not matter much after > 200
+rf_mod <- rand_forest(trees = 500, mtry = tune(), min_n = tune()) |>
+  set_mode(mode = "regression") |>
+  set_engine(engine = "ranger", importance = "impurity")
+```
+
+**Model 3** - first training set, random forests
+
+The predictors sampled was 2 for the best model, while minimum node size was 2, really small (we decided not to allow lower since having a minimum node size of 1 didn't seem to make sense). The model shares similar error values to that of the Model 1.
+
+| Mtry  | Min_n | RMSE | RMSE Std. error | MAE | MAE Std. error |
+|-------|-------|------|-----------------|-----|----------------|
+| 2     | 2     | 423  | 103             | 324 | 89.4           |
+
+We see a similar trend for 2020, but this model seems to perform better on 2019 than Model 1, while it performs worse on 2018.
+
+| Fold        | RMSE | MAE |
+|-------------|------|-----|
+| Assess 2018 | 474  | 411 |
+| Assess 2019 | 224  | 145 |
+| Assess 2020 | 571  | 416 |
+
+
+```{r}
+#| code-fold: true
+
+# set workflow for first training set
+rf_wf_one <- workflow() |>
+  add_recipe(recipe = on_off_model_rec) |>
+  add_model(spec = rf_mod)
+
+# run model on first training set
+rf_res_one <- rf_wf_one |>
+  tune_grid(
+    resamples = folds_on_off,
+    grid = rf_grid,
+    metrics = metric_set(rmse,mae)
+  )
+
+# check metrics
+show_best(rf_res_one, metric = "rmse")
+
+best_rf_tuning_one <- rf_res_one |> select_best(metric = "rmse")
+
+best_rf_res_one_folds <- rf_res_one |> 
+  collect_metrics(summarize = FALSE) |> 
+  filter(
+    mtry == best_rf_tuning_one$mtry, 
+    min_n == best_rf_tuning_one$min_n
+  )
+
+best_rf_res_one <- rf_res_one |> 
+  collect_metrics() |> 
+  filter(
+    mtry == best_rf_tuning_one$mtry, 
+    min_n == best_rf_tuning_one$min_n
+  )
+```
+
+**Model 4** - second training set, random forests
+
+The predictors sampled was 7 for the best model, while minimum node size was 2, once again. The model shares similar error values to that of the Model 2, but predicts 2020 better than Model 3 probably for the same reasons of tuning.
+
+| Mtry | Min_n | RMSE | MAE |
+|------|-------|------|-----|
+| 7    | 2     | 508  | 373 |
+
+```{r}
+#| code-fold: true
+
+# set workflow for second training set
+rf_wf_two <- workflow() |>
+  add_recipe(recipe = elec_type_model_rec) |>
+  add_model(spec = rf_mod)
+
+# run model on second training set
+rf_res_two <- rf_wf_two |>
+  tune_grid(
+    resamples = folds_elec_type,
+    grid = rf_grid,
+    metrics = metric_set(rmse,mae)
+  )
+
+# check metrics
+show_best(rf_res_two, metric = "rmse")
+
+best_rf_tuning_two <- rf_res_two |> select_best(metric = "rmse")
+
+best_rf_res_two <- rf_res_two |> 
+  collect_metrics() |> 
+  filter(
+    mtry == best_rf_tuning_two$mtry, 
+    min_n == best_rf_tuning_two$min_n
+  )
+```
+
+## Choosing the best model
+
+Below, we list out the best models for each type and training fold set.
+
+| Model                            | Penalty | Mixture | Mtry | Min_n | MAE | RMSE | MAE std. error | RMSE std. error |
+|----------------------------------|---------|---------|------|-------|-----|------|----------------|-----------------|
+| Elastic Net - on/off year (1)    | 46.4    | 0.333   | -    | -     | 320 | 427  | 60.3           | 88.4            |
+| Elastic Net - election type (2)  | 0.001   | 0.889   | -    | -     | 374 | 522  | -              | -               |
+| Random Forest - on/off year (3)  | -       | -       | 2    | 2     | 324 | 423  | 89.4           | 103             |
+| Random Forest - election type (4)| -       | -       | 7    | 2     | 373 | 508  | -              | -               |
+
+```{r}
+#| code-fold: true
+
+# collect all the best
+best_models <- bind_rows(
+    best_enet_res_one |> mutate(model = "Elastic Net - on/off year"),
+    best_enet_res_two |> mutate(model = "Elastic Net - election type"),
+    best_rf_res_one |> mutate(model = "Random Forest - on/off year"),
+    best_rf_res_two |> mutate(model = "Random Forest - election type")
+  ) |>
+  select(model, penalty, mixture, mtry, min_n, n, .metric, mean, std_err) |>
+  pivot_wider(names_from = .metric, values_from = c(mean, std_err)) |>
+  rename(rmse = mean_rmse, mae = mean_mae,rmse_se = std_err_rmse, mae_se = std_err_mae)
+```
+
+Based on our results, we choose the Elastic Net - on/off year (Model 1) as our best overall. The election type models do have lower errors for 2020 than the on/off ones do. However, as mentioned, this is likely due to the fact that those models are tuned specifically for 2020. This means that the out-of-sample error rate, particularly for non-Presidential elections, may be higher than Models 2 and 4 might lead us to believe. The remaining two models are fairly similar in many respects, with both MAE and RMSE nearly identical.
+
+We might typically prefer the RMSE because RMSE penalizes the model even more for larger errors. We would want to avoid this in turnout prediction. However, the difference is negligible, especially next to the standard errors. We prefer Model 1 because of it's lower standard errors and nearly identical RMSE and MAE. Lower standard errors would theoretically help our model produce more consistent reliable estimates. 
+
+We apply this to test data in the next section.

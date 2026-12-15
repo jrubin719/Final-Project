@@ -18,7 +18,8 @@ model_data <- model_data |>
   mutate(
     election_type = factor(election_type, levels = c("President","Governor","Senate Midterm","Legislative Only")),
     off_year = if_else(YEAR %in% c(2017,2019,2021),1,0)
-  )
+  ) |>
+  filter(turnout > 0)
 
 # set seed so it's reproducible
 set.seed(12340000)
@@ -118,16 +119,14 @@ best_enet_res_one_folds <- enet_res_one |>
   collect_metrics(summarize = FALSE) |> 
   filter(
     penalty == best_tuning_one$penalty, 
-    mixture == best_tuning_one$mixture,
-    .metric == "rmse"
+    mixture == best_tuning_one$mixture
   )
 
 best_enet_res_one <- enet_res_one |> 
   collect_metrics() |> 
   filter(
     penalty == best_tuning_one$penalty, 
-    mixture == best_tuning_one$mixture,
-    .metric == "rmse"
+    mixture == best_tuning_one$mixture
   )
 
 # Second Training Set
@@ -154,12 +153,12 @@ best_enet_res_two <- enet_res_two |>
   collect_metrics() |> 
   filter(
     penalty == best_tuning_two$penalty, 
-    mixture == best_tuning_two$mixture,
-    .metric == "rmse"
+    mixture == best_tuning_two$mixture
   )
 
 ### Random Forests
 
+# used 2 as the minimums...I don't think it makes sense to go lower even if the best models choose those specs?
 # set grid
 rf_grid <- grid_regular(
   mtry(range = c(2, 17)),
@@ -198,16 +197,14 @@ best_rf_res_one_folds <- rf_res_one |>
   collect_metrics(summarize = FALSE) |> 
   filter(
     mtry == best_rf_tuning_one$mtry, 
-    min_n == best_rf_tuning_one$min_n,
-    .metric == "rmse"
+    min_n == best_rf_tuning_one$min_n
   )
 
 best_rf_res_one <- rf_res_one |> 
   collect_metrics() |> 
   filter(
     mtry == best_rf_tuning_one$mtry, 
-    min_n == best_rf_tuning_one$min_n,
-    .metric == "rmse"
+    min_n == best_rf_tuning_one$min_n
   )
 
 # Second training set
@@ -234,16 +231,21 @@ best_rf_res_two <- rf_res_two |>
   collect_metrics() |> 
   filter(
     mtry == best_rf_tuning_two$mtry, 
-    min_n == best_rf_tuning_two$min_n,
-    .metric == "rmse"
+    min_n == best_rf_tuning_two$min_n
   )
 
 # collect all the best
 best_models <- bind_rows(
-  best_enet_res_one |> mutate(run = "Elastic Net - on/off year"),
-  best_enet_res_two |> mutate(run = "Elastic Net - election type"),
-  best_rf_res_one |> mutate(run = "Random Forest - on/off year"),
-  best_rf_res_two |> mutate(run = "Random Forest - election type")
-) |>
-  select(run, penalty, mixture, mtry,min_n, mean, std_err, n) |>
-  rename(rmse = mean)
+    best_enet_res_one |> mutate(model = "Elastic Net - on/off year"),
+    best_enet_res_two |> mutate(model = "Elastic Net - election type"),
+    best_rf_res_one |> mutate(model = "Random Forest - on/off year"),
+    best_rf_res_two |> mutate(model = "Random Forest - election type")
+  ) |>
+  select(model, penalty, mixture, mtry, min_n, n, .metric, mean, std_err) |>
+  pivot_wider(names_from = .metric, values_from = c(mean, std_err)) |>
+  rename(rmse = mean_rmse, mae = mean_mae,rmse_se = std_err_rmse, mae_se = std_err_mae)
+
+# finalize workflow for the best model and save it so other scripts can access
+
+final_wf <- enet_wf_one |> finalize_workflow(select_best(enet_res_two, metric = "rmse"))
+saveRDS(final_wf, "Data/elastic_net_final_wf.rds")
